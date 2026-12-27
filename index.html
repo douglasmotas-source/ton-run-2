@@ -655,6 +655,9 @@ try { Object.assign(J, JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (
 if (J.extra) J.extras[0] = true;   // formato salvo pela primeira versão, só com a Selva
 delete J.extra;
 while (J.melhor.length < 16) J.melhor.push(0);
+for (let e = 3; e > 0; e--) if (J.melhor.slice(e * 4, e * 4 + 4).some(d => d > 0)) {   // quem já jogou um estágio e o perdeu na regra antiga do game over recebe de volta
+  J.pos = Math.max(J.pos, e * 5); J.slots = Math.max(J.slots, HEARTS + e); break;
+}
 function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(J)); } catch (e) {} }
 const PRECO = { base: 0, ninja: 20, capitao: 40, praia: 60, ki: 80 };   // diamantes para liberar cada roupa
 
@@ -1013,12 +1016,15 @@ function advance(x, y) {
   const k = now - stateT;
   if (state === 'title') { irMenu(); return true; }
   if (state === 'final' && FINAL.pular()) return true;   // o toque adianta até a festa
-  if (state === 'cont' && k > 1.2) {   // na fase, volta para a primeira do estágio; no gorila, recomeça a luta
+  if (state === 'cont' && k > 1.2) {   // gasta um continue e repete a mesma fase ou a mesma luta
     J.continues--;
-    if (noChefe) { salvar(); startBoss(); } else { if ((J.pos / 5 | 0) === est) J.pos = est * 5; salvar(); startLevel(0); }
+    salvar(); if (noChefe) startBoss(); else startLevel(fase);
     return true;
   }
-  if (state === 'gameover' && k > 1.2) { J = { ...NOVO(), melhor: J.melhor, diamantes: J.diamantes, roupas: J.roupas, skin: J.skin }; salvar(); irMenu(); return true; }
+  if (state === 'gameover' && k > 1.2) {   // volta à fase 1 deste estágio; os estágios vencidos continuam liberados
+    if ((J.pos / 5 | 0) === est) J.pos = est * 5;
+    J.continues = CONTINUES; J.extras = [false, false, false, false]; salvar(); startLevel(0); return true;
+  }
   if (state === 'win' && k > FESTA + .3 && k < contaFim()) { stateT = now - contaFim() - .01; return true; }   // o toque adianta o contador
   const bs = botoes(), b = x === undefined ? (state === 'menu' ? bs[Math.max(0, Math.min(4, J.pos - verEst * 5))] : bs[0]) : bs.find(b => dentro(b, x, y));
   if (b) b.f();
@@ -1896,8 +1902,8 @@ function draw() {
   speaker(MUTE_BTN.x + 3, MUTE_BTN.y);
   if (state === 'play') { rect(PAUSA_BTN.x + 2, PAUSA_BTN.y, 22, 20, 'rgba(18,48,31,.6)'); rect(PAUSA_BTN.x + 8, PAUSA_BTN.y + 5, 3, 10, '#fff'); rect(PAUSA_BTN.x + 15, PAUSA_BTN.y + 5, 3, 10, '#fff'); }
   if (state === 'pausa') panel('Pausa', '#ffd84a', ['Pelo menu, a fase recomeça do início'], '', 99);
-  if (state === 'cont') panel(noChefe ? `Quase! ${E().artigo || 'O'} ${E().chefe} ganhou essa` : 'Acabaram as vidas!', '#ff9f8a', [`Você ainda tem ${J.continues} ${J.continues === 1 ? 'continue' : 'continues'}`, noChefe ? 'A luta recomeça' : 'O estágio recomeça na fase 1'], 'Toque para usar 1 continue', 1.2);
-  if (state === 'gameover') panel('Game over', '#ff9f8a', ['Os continues acabaram, e o jogo recomeça', 'Suas roupas e seus diamantes ficam com você'], 'Toque para voltar ao menu', 1.2);
+  if (state === 'cont') panel(noChefe ? `Quase! ${E().artigo || 'O'} ${E().chefe} ganhou essa` : 'Acabaram as vidas!', '#ff9f8a', [`Você ainda tem ${J.continues} ${J.continues === 1 ? 'continue' : 'continues'}`, noChefe ? 'A luta recomeça' : `A fase ${fase + 1} recomeça`], 'Toque para usar 1 continue', 1.2);
+  if (state === 'gameover') panel('Game over', '#ff9f8a', ['Acabaram os continues: volta para a fase 1', 'Estágios vencidos continuam liberados'], 'Toque para recomeçar o estágio', 1.2);
   if (state === 'win' && now - stateT > FESTA) {
     panel('Fase completa!', '#ffd84a', [], '', 99);
     const c = contados(), d = Math.floor(c / POR_DIAMANTE), pulo = c && c < pegos() && c % POR_DIAMANTE === 0 ? 2 : 0;
