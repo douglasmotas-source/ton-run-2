@@ -648,7 +648,7 @@ let L = montar(E().fases[0].trechos);
 
 // ================= PROGRESSO =================
 // Fica salvo no aparelho. pos: até onde a partida atual chegou, contando 5 passos por estágio (4 fases e o chefão).
-const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
+const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], chefes: [0, 0, 0, 0], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
 let J = NOVO();
 let alcance = [];   // roupas que passaram a caber nos diamantes com esta fase
 let novo = null;   // personagem que acabou de ser liberado
@@ -973,7 +973,7 @@ function update(dt) {
   if (noChefe) {
     LUTA.update(dt);
     if (LUTA.state === 'lose') perdeu();
-    else if (LUTA.state === 'win') { state = 'venceu'; stateT = now; J.slots = Math.max(J.slots, LUTA.slots); J.pos = Math.max(J.pos, est * 5 + 5); salvar(); }
+    else if (LUTA.state === 'win') { state = 'venceu'; stateT = now; J.slots = Math.max(J.slots, LUTA.slots); J.chefes[est] = Math.max(J.chefes[est], notaLuta()); J.pos = Math.max(J.pos, est * 5 + 5); salvar(); }
     return;
   }
   step(dt);
@@ -1822,6 +1822,9 @@ function diamond(x, y, t) {
 // Estrelas de uma fase conquistada: 1 por terminar, 2 com 25 prêmios, 3 com 45. J.melhor guarda o melhor resultado, de 5 em 5 prêmios.
 const ESTRELAS = [25, 45];
 const notaFase = (e, f) => { const m = J.melhor[e * 4 + f] * POR_DIAMANTE; return m || J.pos > e * 5 + f ? 1 + ESTRELAS.filter(n => m >= n).length : 0; };
+// Chefão: 3 sem perder coração, 2 perdendo um, 1 perdendo mais. Um coração recuperado não apaga a perda. Quem venceu antes desta regra tem 1.
+const notaLuta = () => Math.max(1, 3 - LUTA.perdidos);
+const notaChefe = e => J.chefes[e] || (J.pos > e * 5 + 4 ? 1 : 0);
 const ESTRELA = [[7, 1], [6, 3], [6, 3], [5, 5], [0, 15], [1, 13], [2, 11], [3, 9], [3, 9], [2, 11], [2, 4, 9, 4], [1, 4, 10, 4]];
 function estrela(x, y, cheia) {
   const pinta = (dx, dy, c) => { g.fillStyle = c; ESTRELA.forEach((l, i) => { for (let k = 0; k < l.length; k += 2) g.fillRect(x + dx + l[k], y + dy + i, l[k + 1], 1); }); };
@@ -1829,6 +1832,7 @@ function estrela(x, y, cheia) {
   pinta(0, 0, cheia ? '#ffc928' : '#4d6a55');
   if (cheia) { rect(x + 7, y + 1, 1, 3, '#fff2a8'); rect(x + 2, y + 4, 5, 1, '#fff2a8'); rect(x + 3, y + 8, 2, 2, '#e09a12'); rect(x + 10, y + 8, 2, 2, '#e09a12'); }
 }
+const tresEstrelas = (x, y, n) => { for (let k = 0; k < 3; k++) estrela(x + k * 19, y, k < n); };
 function keyIcon(x, y, gold) {
   const c = gold ? '#f2b705' : '#56705c', l = gold ? '#ffe680' : '#7d9682', d = gold ? '#a86f00' : '#3c5444';
   rect(x, y, 8, 8, c); rect(x + 2, y + 2, 4, 4, d); rect(x, y, 8, 1, l);
@@ -2054,15 +2058,14 @@ function drawMenu() {
     const r = NOS(i), aberta = pronto && i <= p0, atual = pronto && i === Math.min(4, p0);
     moldura(r, atual && Math.floor(now * 3) % 2 ? '#fff' : atual ? '#ffd84a' : aberta ? '#5cbf4a' : '#56705c', aberta ? '#2c6b45' : '#24382c');
     if (i === 4) {
-      if (aberta) { g.drawImage(CHEFES[M.chefe].sprite(p0 > 4 ? 'tired' : 'idle', 0), r.x + 12, r.y + 4, 48, 50); text(p0 > 4 ? (M.artigo ? 'Vencida!' : 'Vencido!') : M.chefeNome, r.x + 36, r.y + 54, 11, '#fff', 'center'); }
+      if (aberta) { g.drawImage(CHEFES[M.chefe].sprite(p0 > 4 ? 'tired' : 'idle', 0), r.x + 12, r.y + (p0 > 4 ? 2 : 4), 48, 50); if (p0 > 4) tresEstrelas(r.x + 9, r.y + 54, notaChefe(verEst)); else text(M.chefeNome, r.x + 36, r.y + 54, 11, '#fff', 'center'); }
       else { cadeado(r.x + 28, r.y + 18); text(M.chefeNome, r.x + 36, r.y + 54, 11, '#b9d8b0', 'center'); }
       continue;
     }
     if (aberta) text(String(i + 1), r.x + 36, r.y + 10, 26, '#fff', 'center'); else cadeado(r.x + 28, r.y + 16);
-    const n = notaFase(verEst, i); for (let k = 0; k < 3; k++) estrela(r.x + 9 + k * 19, r.y + 46, k < n);
+    tresEstrelas(r.x + 9, r.y + 46, notaFase(verEst, i));
   }
-  text(!pronto ? 'Este estágio chega em breve' : p0 < 0 ? 'Vença o chefão do estágio anterior para abrir' : p0 > 4 ? 'Estágio vencido! Você pode jogar de novo' : 'Toque na fase para jogar', W / 2, 122, 12, '#eaf7dc', 'center');
-  if (pronto && p0 >= 0) text(`Estrelas: 1 ao terminar, 2 com ${ESTRELAS[0]} ${M.premio}, 3 com ${ESTRELAS[1]}`, W / 2, 138, 10, '#ffe680', 'center');
+  text(!pronto ? 'Este estágio chega em breve' : p0 < 0 ? 'Vença o chefão do estágio anterior para abrir' : p0 > 4 ? 'Estágio vencido! Você pode jogar de novo' : 'Toque na fase para jogar', W / 2, 126, 12, '#eaf7dc', 'center');
   if (campanha()) text(rotulo(), W / 2, 202, 11, '#eaf7dc', 'center');
 }
 function drawRoupas() {
@@ -2142,7 +2145,7 @@ function draw() {
     text(`${POR_DIAMANTE} ${E().premio} valem 1 diamante`, W / 2, 106, 12, '#fff', 'center');
     if (now - stateT > contaFim()) text(`Você tem ${J.diamantes} diamantes`, W / 2, 126, 13, '#9ff3ff', 'center');
   }
-  if (state === 'venceu') panel(E().venceu, '#ffd84a', [est === 3 ? 'Os 4 estágios completos. Parabéns!' : `Estágio completo: ${E().nome}`, `Tempo da luta: ${Math.round(LUTA.time)} segundos`], '', 99);
+  if (state === 'venceu') panel(E().venceu, '#ffd84a', [est === 3 ? 'Os 4 estágios completos. Parabéns!' : `Estágio completo: ${E().nome}`, `Tempo da luta: ${Math.round(LUTA.time)} segundos`], '', 99), tresEstrelas(W / 2 - 26, 126, notaLuta());
   botoes().forEach(botao);
 }
 const CHAO_TITULO = layer(W * 2, 70, q => {
@@ -2167,7 +2170,7 @@ let C = null;   // chefão atual
 
 let state = 'title', tNow = 0, stateT = 0, fightT = 0, shake = 0;
 let p, boss, shots = [], gels = [], waves = [], parts = [], dots = [], queue = [], drops = [], hint = null;
-let slots = 3, gain = null, premiado = false;   // espaços de vida e animação do coração conquistado
+let slots = 3, gain = null, premiado = false, perdidos = 0;   // corações perdidos nesta luta (dão as estrelas); espaços de vida e animação do coração conquistado
 
 function newPlayer() {
   return { x: 70, y: G - PH, vy: 0, vx: 0, h: PH, dir: 0, face: 1, ground: true, jumps: 1, slide: 0, flip: 0, launch: 0,
@@ -2177,7 +2180,7 @@ function newBoss() { return { x: 340, y: G, st: 'chegada', t: 0, face: -1, hp: 3
 // vidas: espaços de coração; jaVenceu: já ganhou o coração amarelo antes, então não ganha outro.
 function start(chefe, vidas = 3, jaVenceu = false) {
   C = chefe;
-  slots = vidas; premiado = jaVenceu;
+  slots = vidas; premiado = jaVenceu; perdidos = 0;
   p = newPlayer(); boss = newBoss(); shots = []; gels = []; waves = []; parts = []; dots = []; queue = []; drops = []; gain = null;
   hint = null; fightT = 0; state = 'play'; stateT = tNow; song = null; SFX.portal();
 }
@@ -2352,7 +2355,7 @@ function updateBoss(dt) {
 function hurt() {
   if (p.inv > 0) return;
   stand();
-  p.hearts--; p.inv = 1.5; p.vy = -190; p.ground = false; p.dir = 0; p.launch = 0; p.power = false; p.fast = false;
+  p.hearts--; perdidos++; p.inv = 1.5; p.vy = -190; p.ground = false; p.dir = 0; p.launch = 0; p.power = false; p.fast = false;
   shake = .2; SFX.hurt(); burst(p.x + PW / 2, p.y + 8, ['#ff5a5f', '#fff'], 10);
   if (p.hearts <= 0) { state = 'lose'; stateT = tNow; }
 }
@@ -2569,7 +2572,7 @@ function draw() {
   }
 }
 return { start, act, doJump, update, draw,
-  get state() { return state; }, get slots() { return slots; }, get time() { return fightT; }, get hp() { return boss.hp; },
+  get state() { return state; }, get perdidos() { return perdidos; }, get slots() { return slots; }, get time() { return fightT; }, get hp() { return boss.hp; },
   get: () => ({ state, p, boss, shots, gels, waves, drops, slots, gain, fightT, tNow }) };
 })();
 
@@ -2984,7 +2987,7 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 // Acesso para os testes automáticos.
-window.__jogo = { notaFase,
+window.__jogo = { notaFase, notaChefe, notaLuta,
   RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
   sim(on) { sim = on; manual = true; }, step, update(n = 1) { manual = true; for (let i = 0; i < n; i++) update(DT); }
 };

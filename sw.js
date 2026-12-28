@@ -1,5 +1,5 @@
 // Uso sem internet. Só mexe nos caches do Ton Run 2: o primeiro jogo pode estar no mesmo endereço.
-const C = 'tonrun2-319b8521';
+const C = 'tonrun2-edf9354b';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tonrun2-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
