@@ -2932,6 +2932,18 @@ window.__jogo = {
 };
 }
 </script>
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>
+// Versão nova: procura ao abrir e ao voltar para o jogo; quando chega, recarrega sozinho, mas só fora de uma fase.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, tinha = !!sw.controller; let nova = false;
+  const trocar = () => { if (nova && ['title', 'quem', 'menu', 'roupas', 'carregar'].includes(__jogo.state)) { nova = false; location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (tinha) { nova = true; trocar(); } });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    r.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+  setInterval(trocar, 1000);
+}
+</script>
 </body>
 </html>
