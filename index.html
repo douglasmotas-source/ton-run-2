@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="claude:search" content="Jogo de plataforma em pixel art para crianças. O menino Ton corre, para e volta por quatro fases da selva: rio, copa das árvores, ruínas e cachoeira. Balança em cipós, pula entre paredes, derrota macacos, tucanos e besouros, junta bananas que viram diamantes, precisa da chave para passar e enfrenta um gorila. No segundo estágio, um clube com camas elásticas, boias, esquilos e um goleiro grandalhão. No terceiro, um mundo cyber com plataformas de luz, esteiras e um robô escavador. No quarto, uma escola com skate, estantes e uma máquina de doces e refrigerante. Tem menu com roupas, corações e continues.">
+<meta name="claude:search" content="Jogo de plataforma em pixel art para crianças. O menino Tonton corre, para e volta por quatro fases da selva: rio, copa das árvores, ruínas e cachoeira. Balança em cipós, pula entre paredes, derrota macacos, tucanos e besouros, junta bananas que viram diamantes, precisa da chave para passar e enfrenta um gorila. No segundo estágio, um clube com camas elásticas, boias, esquilos e um goleiro grandalhão. No terceiro, um mundo cyber com plataformas de luz, esteiras e um robô escavador. No quarto, uma escola com skate, estantes e uma máquina de doces e refrigerante. Tem menu com roupas, corações e continues.">
 <style>
 html,body{margin:0;height:100%;background:#12301f;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -671,7 +671,7 @@ const newTroncos = () => L.troncos.map(t => ({ ...t, x0: t.x, y0: t.y, step: 0 }
 function newRun() {
   return { t: 0, p: newPlayer(40, L.plat[0].y), hearts: J.slots, foes: newFoes(), troncos: newTroncos(), shots: [], premios: L.premios.map(() => false),
     vidas: L.vidas.map(() => false), key: !L.key,   // fase sem chave: portal já aberto
-    check: false, checkT: -9, semChave: -9, extra: J.extras[est], extraT: -9, downs: 0, over: '' };
+    check: false, checkT: -9, semChave: -9, extra: J.extras[est], extraT: -9, downs: 0, over: '', soltos: [], bonus: 0, coracoes: 0 };
 }
 function carregar(e, i) { est = e; fase = i; L = montar(E().fases[i].trechos); prepararCenario(); }
 function startLevel(i = fase, e = est) { noChefe = false; if (i !== fase || e !== est || !PLATS.length) carregar(e, i); S = newRun(); state = 'play'; stateT = now; parts = []; dots = []; camX = camY = 0; playSong(E().musica); }
@@ -851,8 +851,31 @@ function movePlayer(dt) {
     }
   }
 }
+// Inimigo derrotado solta um prêmio do estágio e, de vez em quando, um coração (só para quem já perdeu algum).
+// O item salta, cai no chão e vai até o jogador quando ele está perto; se cair em um buraco, também volta para ele.
+const CORACAO_CHANCE = .15, CORACAO_MAX = 1, IMA = 110;   // no máximo um coração por fase
+function soltar(f, tipo, v) { S.soltos.push({ tipo, x: f.x, y: f.y - 8, vx: (S.p.face || 1) * v, vy: -150, t: 0 }); }
+function moverSoltos(dt, b) {
+  const px = b.x + b.w / 2, py = b.y + b.h / 2;
+  for (const d of S.soltos) {
+    d.t += dt;
+    const dx = px - d.x, dy = py - d.y, l = Math.hypot(dx, dy) || 1;
+    if (d.t > .45 && (l < IMA || d.y > H + 10 || d.vai)) { d.vai = true; const v = Math.min(l / dt, 330 + d.t * 60); d.x += dx / l * v * dt; d.y += dy / l * v * dt; }
+    else {
+      const y0 = d.y; d.vy += 520 * dt; d.y += d.vy * dt; d.x += d.vx * dt;
+      if (d.vy > 0) { const c = [...solids(), ...L.finas].find(s => d.x > s.x && d.x < s.x + s.w && y0 + 7 <= s.y + 1 && d.y + 7 >= s.y); if (c) { d.y = c.y - 7; d.vy = 0; d.vx = 0; } }
+    }
+    if (d.t > .25 && overlap(b, { x: d.x - 8, y: d.y - 8, w: 16, h: 16 })) {
+      d.foi = true;
+      if (d.tipo === 'vida') { S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } else { S.bonus++; SFX.premio(); burst(d.x, d.y, ['#ffe45c', '#fff'], 6, 50); }
+    }
+  }
+  S.soltos = S.soltos.filter(d => !d.foi);
+}
 function kill(f, i) {
   f.dead = true; SFX.hit();
+  soltar(f, 'premio', 55);
+  if (S.hearts < J.slots && S.coracoes < CORACAO_MAX && Math.random() < CORACAO_CHANCE) { S.coracoes++; soltar(f, 'vida', 25); }
   burst(f.x, f.y - 10, ['#fff', '#e8ecf2', '#cfd6e0'], 14, 70);
 }
 // Pular em cima: o Ton está caindo e os pés batem na metade de cima do inimigo.
@@ -914,6 +937,7 @@ function step(dt) {   // só as regras do jogo
   if (S.over) return;
   const p = S.p, b = box(p);
   L.premios.forEach((d, i) => { if (!S.premios[i] && overlap(b, { x: d.x - 7, y: d.y - 7, w: 14, h: 14 })) { S.premios[i] = true; SFX.premio(); burst(d.x, d.y, ['#ffe45c', '#fff'], 6, 50); } });
+  moverSoltos(dt, b);
   L.vidas.forEach((d, i) => { if (!S.vidas[i] && overlap(b, { x: d.x - 9, y: d.y - 8, w: 18, h: 16 })) { S.vidas[i] = true; S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } });
   if (!S.key && overlap(b, { x: L.key.x - 11, y: L.key.y - 11, w: 22, h: 22 })) { S.key = true; SFX.key(); burst(L.key.x, L.key.y, ['#ffd84a', '#fff'], 16); }
   if (!S.check && p.x > L.check.x) { S.check = true; S.checkT = S.t; SFX.check(); burst(L.check.x + 6, L.check.y - 26, ['#7dff9a', '#fff'], 12); }
@@ -932,7 +956,7 @@ function step(dt) {   // só as regras do jogo
 const FESTA = 1.1;   // o Ton comemora sozinho antes de o contador aparecer
 // Contador do fim da fase: os prêmios viram diamantes, uma a uma.
 const CONTA_INI = FESTA + .5, CONTA_PASSO = .05;
-const pegos = () => S.premios.filter(Boolean).length;
+const pegos = () => S.premios.filter(Boolean).length + S.bonus;   // os do caminho mais os dos inimigos
 const contados = () => Math.max(0, Math.min(pegos(), Math.floor((now - stateT - CONTA_INI) / CONTA_PASSO)));
 const contaFim = () => CONTA_INI + pegos() * CONTA_PASSO + .3;
 function update(dt) {
@@ -957,9 +981,10 @@ function update(dt) {
   if (p.spin > 0 || p.fly || p.fast) dots.push({ x: p.x + PW / 2, y: p.y + p.h / 2, life: .5 });
   if (S.over === 'win') {
     state = 'win'; stateT = now; song = null; SFX.win();
+    S.bonus += S.soltos.filter(d => d.tipo === 'premio').length; S.soltos = [];   // o que ainda estava voando também conta
     const d = Math.floor(pegos() / POR_DIAMANTE);
     const tinha = J.diamantes; J.diamantes += d; alcance = SKINS.filter(k => livre(quemUsa(k.id)) && !J.roupas.includes(k.id) && PRECO[k.id] > tinha && PRECO[k.id] <= J.diamantes);
-    J.melhor[est * 4 + fase] = Math.max(J.melhor[est * 4 + fase], d); J.pos = Math.max(J.pos, est * 5 + fase + 1); salvar();
+    J.melhor[est * 4 + fase] = Math.max(J.melhor[est * 4 + fase], Math.min(10, d)); J.pos = Math.max(J.pos, est * 5 + fase + 1); salvar();
   }
   else if (S.over === 'lose') perdeu();
   const target = Math.max(0, Math.min(p.x - (p.face > 0 ? 110 : W - 120), L.exit.x + 90 - W));
@@ -1153,8 +1178,9 @@ SKINS.push(
   { id: 'vpirata', name: 'Pirata', hip: 33, apaga: [0, 31, 7, 8], legs: { thigh: '#344e7a', shin: '#344e7a', sock: '#6a3b26', shoe: '#7a4429', sole: '#4a2818', sockAt: .4 } }
 );
 // chega: ponto do jogo que libera o personagem, em passos (0 a 3 = fases do estágio 1, 4 = chefão, 5 = estágio 2, 10 = estágio 3; a fase 2 da Selva seria 1)
+SKINS.find(k => k.id === 'base').name = 'Tonton';   // no jogo ele se chama Tonton; só o título continua Ton Run 2
 const PERSONAGENS = [
-  { nome: 'Ton', chega: 0, skins: ['base', 'ninja', 'capitao', 'praia', 'ki', 'macaco', 'astronauta', 'pirata'] },
+  { nome: 'Tonton', chega: 0, skins: ['base', 'ninja', 'capitao', 'praia', 'ki', 'macaco', 'astronauta', 'pirata'] },
   { nome: 'Lelê', chega: 5, skins: ['lele', 'bailarina', 'fada', 'princesa', 'sapinho'] },
   { nome: 'Vivi', chega: 10, skins: ['vivi', 'vninja', 'vcapitao', 'vpraia', 'vki', 'vleao', 'vastronauta', 'vpirata'] }
 ];
@@ -1958,6 +1984,7 @@ function drawFase() {
   for (const o of L.galhos) if (seen(o.x, 60)) g.drawImage(ARTE[est].placar, at(o.x) - 5, o.y + o.h - 108, 50, 110);
   L.premios.forEach((d, i) => { if (!S.premios[i] && seen(d.x)) premio(at(d.x), d.y, now + d.x * .01); });
   const brilho = (d, c) => { const x = at(d.x), y = d.y + Math.sin(now * 3) * 2; g.globalAlpha = .35; blob(g, x, y, 15, 15, c); g.globalAlpha = 1; return [x, y]; };
+  for (const d of S.soltos) if (seen(d.x)) d.tipo === 'vida' ? heart(at(d.x) - 7, d.y - 6, true) : premio(at(d.x), d.y, 0);
   L.vidas.forEach((d, i) => { if (!S.vidas[i] && seen(d.x)) { const [x, y] = brilho(d, '#fff'); heart(x - 7, y - 6, true); } });
   if (L.extra && !S.extra && seen(L.extra.x)) { const [x, y] = brilho(L.extra, '#ffb566'); icon(x, y); }
   if (!S.key && seen(L.key.x)) { const [x, y] = brilho(L.key, '#fff2a8'); keyIcon(x - 9, y - 4, true); }
@@ -2034,7 +2061,7 @@ function drawRoupas() {
     moldura(r, i === quem ? '#ffd84a' : pronto ? '#5cbf4a' : '#56705c', i === quem ? '#3b7d4c' : pronto ? '#2c6b45' : '#24382c');
     if (!pronto) { text(p.nome, r.x + 10, r.y + 3, 12, '#b9d8b0'); text(p.skins.length ? ondeLibera(p) : 'em breve', r.x + 10, r.y + 16, 9, '#8fae92'); cadeado(r.x + 61, r.y + 4); return; }
     const im = SPRS[id].front; if (im.width) g.drawImage(im, 0, 0, im.width, 26, r.x + 6, r.y + 2, im.width, 26);   // rosto
-    text(p.nome, r.x + 40, r.y + 7, 14, '#fff');
+    textoCabe(p.nome, r.x + 37, r.y + 7, 14, 44, '#fff');
   });
   const L = lista();
   L.forEach((k, i) => {
