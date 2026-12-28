@@ -1819,6 +1819,16 @@ function diamond(x, y, t) {
   for (const [r, c] of [[7, '#0f4c7a'], [6, '#38b6e8']]) for (let i = -r; i <= r; i++) { const w = r - Math.abs(i); g.fillStyle = c; g.fillRect(x - w, y + i, w * 2 + 1, 1); }
   g.fillStyle = '#bff4ff'; g.fillRect(x - 3, y - 2, 3, 2); g.fillRect(x - 1, y - 4, 2, 2);
 }
+// Estrelas de uma fase conquistada: 1 por terminar, 2 com 25 prêmios, 3 com 45. J.melhor guarda o melhor resultado, de 5 em 5 prêmios.
+const ESTRELAS = [25, 45];
+const notaFase = (e, f) => { const m = J.melhor[e * 4 + f] * POR_DIAMANTE; return m || J.pos > e * 5 + f ? 1 + ESTRELAS.filter(n => m >= n).length : 0; };
+const ESTRELA = [[7, 1], [6, 3], [6, 3], [5, 5], [0, 15], [1, 13], [2, 11], [3, 9], [3, 9], [2, 11], [2, 4, 9, 4], [1, 4, 10, 4]];
+function estrela(x, y, cheia) {
+  const pinta = (dx, dy, c) => { g.fillStyle = c; ESTRELA.forEach((l, i) => { for (let k = 0; k < l.length; k += 2) g.fillRect(x + dx + l[k], y + dy + i, l[k + 1], 1); }); };
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pinta(dx, dy, '#12301f');
+  pinta(0, 0, cheia ? '#ffc928' : '#4d6a55');
+  if (cheia) { rect(x + 7, y + 1, 1, 3, '#fff2a8'); rect(x + 2, y + 4, 5, 1, '#fff2a8'); rect(x + 3, y + 8, 2, 2, '#e09a12'); rect(x + 10, y + 8, 2, 2, '#e09a12'); }
+}
 function keyIcon(x, y, gold) {
   const c = gold ? '#f2b705' : '#56705c', l = gold ? '#ffe680' : '#7d9682', d = gold ? '#a86f00' : '#3c5444';
   rect(x, y, 8, 8, c); rect(x + 2, y + 2, 4, 4, d); rect(x, y, 8, 1, l);
@@ -2049,9 +2059,10 @@ function drawMenu() {
       continue;
     }
     if (aberta) text(String(i + 1), r.x + 36, r.y + 10, 26, '#fff', 'center'); else cadeado(r.x + 28, r.y + 16);
-    diamond(r.x + 18, r.y + 58, 0); text(`${J.melhor[verEst * 4 + i]} / 10`, r.x + 29, r.y + 52, 11, aberta ? '#9ff3ff' : '#7d9682');
+    const n = notaFase(verEst, i); for (let k = 0; k < 3; k++) estrela(r.x + 9 + k * 19, r.y + 46, k < n);
   }
   text(!pronto ? 'Este estágio chega em breve' : p0 < 0 ? 'Vença o chefão do estágio anterior para abrir' : p0 > 4 ? 'Estágio vencido! Você pode jogar de novo' : 'Toque na fase para jogar', W / 2, 122, 12, '#eaf7dc', 'center');
+  if (pronto && p0 >= 0) text(`Estrelas: 1 ao terminar, 2 com ${ESTRELAS[0]} ${M.premio}, 3 com ${ESTRELAS[1]}`, W / 2, 138, 10, '#ffe680', 'center');
   if (campanha()) text(rotulo(), W / 2, 202, 11, '#eaf7dc', 'center');
 }
 function drawRoupas() {
@@ -2973,7 +2984,7 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 // Acesso para os testes automáticos.
-window.__jogo = {
+window.__jogo = { notaFase,
   RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
   sim(on) { sim = on; manual = true; }, step, update(n = 1) { manual = true; for (let i = 0; i < n; i++) update(DT); }
 };
