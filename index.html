@@ -650,6 +650,7 @@ let L = montar(E().fases[0].trechos);
 // Fica salvo no aparelho. pos: até onde a partida atual chegou, contando 5 passos por estágio (4 fases e o chefão).
 const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
 let J = NOVO();
+let alcance = [];   // roupas que passaram a caber nos diamantes com esta fase
 let novo = null;   // personagem que acabou de ser liberado
 function salvar() {   // longe: o ponto mais alto a que ele já chegou; nunca diminui, nem no game over
   const antes = J.longe || 0; J.longe = Math.max(antes, J.pos);
@@ -957,7 +958,8 @@ function update(dt) {
   if (S.over === 'win') {
     state = 'win'; stateT = now; song = null; SFX.win();
     const d = Math.floor(pegos() / POR_DIAMANTE);
-    J.diamantes += d; J.melhor[est * 4 + fase] = Math.max(J.melhor[est * 4 + fase], d); J.pos = Math.max(J.pos, est * 5 + fase + 1); salvar();
+    const tinha = J.diamantes; J.diamantes += d; alcance = SKINS.filter(k => livre(quemUsa(k.id)) && !J.roupas.includes(k.id) && PRECO[k.id] > tinha && PRECO[k.id] <= J.diamantes);
+    J.melhor[est * 4 + fase] = Math.max(J.melhor[est * 4 + fase], d); J.pos = Math.max(J.pos, est * 5 + fase + 1); salvar();
   }
   else if (S.over === 'lose') perdeu();
   const target = Math.max(0, Math.min(p.x - (p.face > 0 ? 110 : W - 120), L.exit.x + 90 - W));
@@ -999,8 +1001,8 @@ const dentro = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r
 const VERDE = '#3f9a3a', AZUL = '#2f6f8f';
 function botoes() {
   const b = (x, s, f, cor, w = 140) => ({ x, y: 156, w, h: 34, s, f, cor });
-  if (state === 'win' && now - stateT > contaFim()) return [b(52, fase < 3 ? 'Próxima fase' : E().enfrentar, () => jogar(est * 5 + fase + 1), VERDE), b(208, 'Menu', irMenu, AZUL)];
-  if (state === 'venceu' && now - stateT > 1.5) return ESTAGIOS[est + 1]?.fases ? [b(52, 'Próximo estágio', () => jogar(est * 5 + 5), VERDE), b(208, 'Menu', irMenu, AZUL)] : [b(52, 'Ver o final', FINAL.start, VERDE), b(208, 'Menu', irMenu, AZUL)];
+  if (state === 'win' && now - stateT > contaFim()) return [b(208, fase < 3 ? 'Próxima fase' : E().enfrentar, () => jogar(est * 5 + fase + 1), VERDE), b(52, 'Menu', irMenu, AZUL)];
+  if (state === 'venceu' && now - stateT > 1.5) return ESTAGIOS[est + 1]?.fases ? [b(208, 'Próximo estágio', () => jogar(est * 5 + 5), VERDE), b(52, 'Menu', irMenu, AZUL)] : [b(208, 'Ver o final', FINAL.start, VERDE), b(52, 'Menu', irMenu, AZUL)];
   if (state === 'final') return FINAL.festa() && FINAL.t > FINAL.FESTA_T + 1.5 ? [{ ...b(82, 'Ver de novo', FINAL.start, VERDE, 112), y: 194, h: 28 }, { ...b(206, 'Menu', irMenu, AZUL, 112), y: 194, h: 28 }] : [];
   if (['title', 'nome', 'carregar', 'apagar'].includes(state)) return botoesCampanha();
   if (state === 'quem') return [b(130, 'Jogar', () => { SFX.clique(); irMenu(); verEst = Math.min(3, J.pos / 5 | 0); }, VERDE), { ...b(8, '‹ Início', () => { SFX.clique(); inicio(); }, AZUL, 84), y: 160, h: 26 }, ...PERSONAGENS.map((_, i) => ({ ...CARTAS(i), f: () => escolher(i) }))];
@@ -1912,10 +1914,18 @@ function hint() {
   return a && [a.s, '#fff'];
 }
 const nomeEstagio = (e = est) => `Estágio ${e + 1} de ${ESTAGIOS.length}`;
-function icon(x, y) {   // continue: o gorro do Ton
-  rect(x + 1, y + 1, 10, 6, '#12301f'); rect(x - 1, y + 6, 14, 5, '#12301f');
-  rect(x + 2, y + 2, 8, 5, '#f08a2c'); rect(x + 3, y + 2, 3, 2, '#ffb566'); rect(x, y + 7, 12, 3, '#c8641a');
+// Cabeça do personagem: recorte da pose de frente, reduzido uma vez só e guardado. É o símbolo do continue.
+const CABECAS = new Map();
+function cabeca(im) {
+  if (!im.width) return null;
+  if (!CABECAS.has(im)) {
+    const h = Math.round(im.height * .54), k = Math.min(34 / h, 40 / im.width);   // até 20x17 na tela
+    const a = layer(im.width * 4, h * 4, x => { x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, im.width, h, 0, 0, im.width * 4, h * 4); });
+    CABECAS.set(im, layer(Math.round(im.width * k), Math.round(h * k), (x, c) => { x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, c.width, c.height); }));
+  }
+  return CABECAS.get(im);
 }
+function icon(cx, cy) { const c = cabeca(pose('front')); if (c) g.drawImage(c, cx - c.width / 4, cy - c.height / 4, c.width / 2, c.height / 2); }
 function panel(title, color, lines, action, wait) {
   g.fillStyle = 'rgba(18,48,31,.82)'; state === 'win' && !L.key ? g.fillRect(48, 44, 304, 104) : g.fillRect(0, 44, W, 104);   // deixa o Ton à vista na comemoração
   text(title, W / 2, 52, 24, color, 'center');
@@ -1949,7 +1959,7 @@ function drawFase() {
   L.premios.forEach((d, i) => { if (!S.premios[i] && seen(d.x)) premio(at(d.x), d.y, now + d.x * .01); });
   const brilho = (d, c) => { const x = at(d.x), y = d.y + Math.sin(now * 3) * 2; g.globalAlpha = .35; blob(g, x, y, 15, 15, c); g.globalAlpha = 1; return [x, y]; };
   L.vidas.forEach((d, i) => { if (!S.vidas[i] && seen(d.x)) { const [x, y] = brilho(d, '#fff'); heart(x - 7, y - 6, true); } });
-  if (L.extra && !S.extra && seen(L.extra.x)) { const [x, y] = brilho(L.extra, '#ffb566'); icon(x - 6, y - 6); }
+  if (L.extra && !S.extra && seen(L.extra.x)) { const [x, y] = brilho(L.extra, '#ffb566'); icon(x, y); }
   if (!S.key && seen(L.key.x)) { const [x, y] = brilho(L.key, '#fff2a8'); keyIcon(x - 9, y - 4, true); }
   S.foes.forEach(drawFoe);
   for (const s of S.shots) ARTE[est].tiro(at(s.x), s.y, s.a);
@@ -1960,13 +1970,19 @@ function drawFase() {
   scroll(F.top, .7);
   g.restore();
 }
+function aviso(roupas, titulo, linha) {   // faixa embaixo dos botões, com os rostos à esquerda
+  const im = roupas.slice(0, 3).map(k => SPRS[k.id].front).filter(i => i.width), larg = im.reduce((s, i) => s + i.width + 3, 0), r = { x: 20, y: 193, w: 360, h: 30 };
+  moldura(r, Math.floor(now * 3) % 2 ? '#fff' : '#ffd84a', '#24382c');
+  let x = r.x + 8; for (const i of im) { g.drawImage(i, 0, 0, i.width, 25, x, r.y + 3, i.width, 25); x += i.width + 3; }
+  const cx = r.x + (larg + 8 + r.w) / 2, cabe = r.w - larg - 20; textoCabe(titulo, cx, r.y + 3, 13, cabe, '#ffd84a', 'center'); textoCabe(linha, cx, r.y + 17, 10.5, cabe, '#fff', 'center');
+}
 function drawPlacar() {
   for (let i = 0; i < J.slots; i++) heart(8 + i * 18, 8, i < S.hearts);
-  const x = 14 + J.slots * 18;
-  icon(x, 8); contorno('×' + J.continues, x + 15, 7, 12, '#fff');
-  premio(x + 52, 14, 0); contorno(`${pegos()} / ${L.premios.length}`, x + 63, 7, 12, '#fff');
-  if (L.key) keyIcon(x + 112, 10, S.key);   // a chave só existe na última fase do estágio
-  const a = x + (L.key ? 136 : 114), b = W - 64 - a, k = Math.min(1, S.p.x / (L.exit.x + (L.key ? 8 : FIM)));   // quanto falta da fase
+  const x = 14 + J.slots * 18;   // o que vem depois dos corações
+  icon(x + 8, 14); contorno('×' + J.continues, x + 20, 7, 12, '#fff');
+  premio(x + 57, 14, 0); contorno(`${pegos()} / ${L.premios.length}`, x + 68, 7, 12, '#fff');
+  if (L.key) keyIcon(x + 117, 10, S.key);   // a chave só existe na última fase do estágio
+  const a = x + (L.key ? 141 : 119), b = W - 64 - a, k = Math.min(1, S.p.x / (L.exit.x + (L.key ? 8 : FIM)));   // quanto falta da fase
   rect(a, 11, b, 5, '#12301f'); rect(a + 1, 12, b - 2, 3, '#56705c'); rect(a + 1, 12, (b - 2) * k, 3, '#ffd23f');
   rect(a + b * L.check.x / L.exit.x, 9, 2, 9, S.check ? '#3bce6a' : '#fff'); rect(a + b * k - 2, 9, 5, 9, '#f08a2c');
   contorno(`${nomeEstagio()}: ${E().nome}, fase ${fase + 1}`, 8, 27, 11, '#fff');
@@ -1995,8 +2011,8 @@ function drawMenu() {
   const M = ESTAGIOS[verEst], pronto = !!M.fases, p0 = J.pos - verEst * 5;
   fundoMenu(`${nomeEstagio(verEst)}: ${M.nome.replace('Mundo c', 'C')}`);
   const passo = J.slots > 5 ? 13 : 16;
-  if (pronto) { icon(288, 11); text('×' + J.continues, 303, 10, 13, '#fff'); }
-  for (let i = 0; i < J.slots && pronto; i++) heart(282 - J.slots * passo + i * passo, 11, true);
+  if (pronto) { icon(293, 17); text('×' + J.continues, 304, 10, 13, '#fff'); }
+  for (let i = 0; i < J.slots && pronto; i++) heart(279 - J.slots * passo + i * passo, 11, true);
   for (let i = 0; i < 5; i++) {
     const r = NOS(i), aberta = pronto && i <= p0, atual = pronto && i === Math.min(4, p0);
     moldura(r, atual && Math.floor(now * 3) % 2 ? '#fff' : atual ? '#ffd84a' : aberta ? '#5cbf4a' : '#56705c', aberta ? '#2c6b45' : '#24382c');
@@ -2071,7 +2087,11 @@ function draw() {
   }
   speaker(MUTE_BTN.x + 3, MUTE_BTN.y);
   if (state === 'play') { rect(PAUSA_BTN.x + 2, PAUSA_BTN.y, 22, 20, 'rgba(18,48,31,.6)'); rect(PAUSA_BTN.x + 8, PAUSA_BTN.y + 5, 3, 10, '#fff'); rect(PAUSA_BTN.x + 15, PAUSA_BTN.y + 5, 3, 10, '#fff'); }
-  if (novo && novo.t === stateT && (state === 'win' ? now - stateT > contaFim() : state === 'venceu')) contorno(`Personagem liberado: ${novo.nome}!`, W / 2, 198, 15, '#ffd84a', 'center');
+  if (state === 'win' || state === 'venceu') {   // avisos do fim da fase
+    const p = novo && novo.t === stateT && PERSONAGENS.find(p => p.nome === novo.nome), pronto = state === 'venceu' ? now - stateT > .6 : now - stateT > contaFim();
+    if (pronto && p) aviso([roupa(p.skins[0])], 'Personagem liberado!', `Agora você pode jogar com: ${p.nome}`);
+    else if (pronto && state === 'win' && alcance.length) aviso(alcance, alcance.length > 1 ? 'Você já pode comprar roupas novas!' : 'Você já pode comprar uma roupa nova!', alcance.map(k => `${k.name} (${PERSONAGENS[quemUsa(k.id)].nome})`).join(', '));
+  }
   if (state === 'pausa') panel('Pausa', '#ffd84a', ['Pelo menu, a fase recomeça do início'], '', 99);
   if (state === 'cont') panel(noChefe ? `Quase! ${E().artigo || 'O'} ${E().chefe} ganhou essa` : 'Acabaram as vidas!', '#ff9f8a', [`Você ainda tem ${J.continues} ${J.continues === 1 ? 'continue' : 'continues'}`, noChefe ? 'A luta recomeça' : `A fase ${fase + 1} recomeça`], 'Toque para usar 1 continue', 1.2);
   if (state === 'gameover') panel('Game over', '#ff9f8a', ['Acabaram os continues: volta para a fase 1', 'Estágios vencidos continuam liberados'], 'Toque para recomeçar o estágio', 1.2);
