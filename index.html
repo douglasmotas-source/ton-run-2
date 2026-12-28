@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="claude:search" content="Jogo de plataforma em pixel art para crianças. O menino Tonton corre, para e volta por quatro fases da selva: rio, copa das árvores, ruínas e cachoeira. Balança em cipós, pula entre paredes, derrota macacos, tucanos e besouros, junta bananas que viram diamantes, precisa da chave para passar e enfrenta um gorila. No segundo estágio, um clube com camas elásticas, boias, esquilos e um goleiro grandalhão. No terceiro, um mundo cyber com plataformas de luz, esteiras e um robô escavador. No quarto, uma escola com skate, estantes e uma máquina de doces e refrigerante. Tem menu com roupas, corações e continues.">
+<meta name="claude:search" content="Jogo de plataforma em pixel art para crianças. O menino Tonton corre, para e volta por quatro fases da selva: rio, copa das árvores, ruínas e cachoeira. Balança em cipós, pula entre paredes, derrota macacos, tucanos e besouros, junta bananas que viram diamantes, precisa da chave para passar e enfrenta um gorila. No segundo estágio, um clube com camas elásticas, boias, esquilos e um goleiro grandalhão. No terceiro, um mundo cyber com plataformas de luz, esteiras e um robô escavador. No quarto, uma escola com skate, estantes e uma máquina de doces e refrigerante. Tem menu com roupas, saúde e vidas.">
 <style>
 html,body{margin:0;height:100%;background:#12301f;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -149,7 +149,7 @@ const PW = 10, PH = 20, PHS = 10;      // tamanho do Ton (em pé e deslizando)
 const V0 = 101, V1 = 116;              // velocidade no começo e no fim da fase (jogo 1: 92)
 const GRAV = 900, JUMP = 330, JUMP2 = 380;
 const COYOTE = .14, BUFFER = .14, SLIDE = .6, SPIN = .55;
-const HEARTS = 3, CONTINUES = 6;
+const HEARTS = 3, VIDAS = 3, VIDAS_MAX = 99;   // corações da saúde e vidas do começo do jogo
 const POR_DIAMANTE = 5;                // prêmios que valem 1 diamante
 const WATER = 206;                     // superfície do rio
 const VINE_Y = 6, VINE_L = 82, VINE_A = .8, VINE_W = 2.6;
@@ -173,7 +173,7 @@ const WALL_VX = 215, WALL_VY = 400, WALL_FALL = 45;   // pulo na parede, igual a
 // Folga: inimigo só sobre chão firme, a 230 px ou mais do começo do trecho e, no caso de macaco, a 180 px ou mais do fim (espaco.js confere).
 //   premio [[x, h]] (penca de 5, com o centro em x)  coluna [x, h] (5 na vertical)  galho [x]  fina [[x, largura, h]] (galho fino: passa por baixo)
 //   macaco [x]  macacoCoco [x]  besouro [x]  tucano [[x, h]]  cipo [x]  tronco [x]
-//   vida [[x, h]]  chave [x, h] (só na fase 4)  continueExtra [x, h]  bandeira x  saida x  aviso 'texto'
+//   saude [[x, h]] (coração)  chave [x, h] (só na fase 4)  vidaExtra [x, h] (uma na fase 2 e outra na fase 3)  bandeira x  saida x  aviso 'texto'
 const SELVA = [
   { nome: 'Beira do rio', tema: 'rio', trechos: [
     { g: 460, y: 160, premio: [[290, 12]] },
@@ -192,11 +192,11 @@ const SELVA = [
     { v: 74, premio: [[37, 60]] },
     { g: 460, y: 146, macaco: [260] },
     { v: 205, cipo: [55, 150] },
-    { g: 340, y: 160, vida: [[150, 118]], premio: [[250, 12]] },
+    { g: 340, y: 160, saude: [[150, 118]], premio: [[250, 12]] },
     { v: 250, tronco: [44, 122, 200], premio: [[144, 40]] },
     { g: 400, y: 152, tucano: [[260, 52]] },
     { v: 160, tronco: [58] },
-    { g: 340, y: 146, galho: [190], vida: [[210, 114]] },
+    { g: 340, y: 146, galho: [190], saude: [[210, 114]] },
     { v: 360, cipo: [55, 180, 305], premio: [[280, 88]] },
     { g: 460, y: 160, macacoCoco: [260] },
     { v: 136, premio: [[42, 88]] },
@@ -209,15 +209,15 @@ const SELVA = [
     { v: 300, fina: [[30, 70, 20], [130, 70, 45], [230, 50, 20]], premio: [[165, 57]] },
     { g: 420, y: 152, tucano: [[270, 54]] },
     { v: 205, cipo: [55, 150] },
-    { g: 700, y: 150, macacoCoco: [450], fina: [[170, 90, 56], [300, 90, 100], [430, 110, 56]], premio: [[485, 68]], vida: [[345, 118]] },
+    { g: 700, y: 150, macacoCoco: [450], fina: [[170, 90, 56], [300, 90, 100], [430, 110, 56]], premio: [[485, 68]], saude: [[345, 118]] },
     { v: 330, fina: [[36, 80, 30], [156, 70, 60], [262, 40, 25]] },
     { g: 420, y: 160, bandeira: 70, tucano: [[280, 56]] },
     { v: 250, tronco: [44, 122, 200], premio: [[144, 40]] },
-    { g: 760, y: 160, macaco: [530], fina: [[180, 80, 56], [300, 80, 104], [420, 100, 56]], premio: [[340, 116]] },
+    { g: 760, y: 160, macaco: [530], fina: [[180, 80, 56], [300, 80, 104], [420, 100, 56], [425, 60, 165]], premio: [[340, 116]], vidaExtra: [455, 186] },
     { v: 136, premio: [[42, 88]] },
     { g: 620, y: 150, macacoCoco: [250], tucano: [[490, 56]] },
     { v: 360, cipo: [55, 180, 305], premio: [[280, 88]] },
-    { g: 420, y: 160, tucano: [[270, 54]], vida: [[140, 60]] },
+    { g: 420, y: 160, tucano: [[270, 54]], saude: [[140, 60]] },
     { v: 300, fina: [[30, 60, 25], [125, 60, 50], [220, 60, 25]], premio: [[155, 62]] },
     { g: 460, y: 160, macaco: [260] },
     { v: 74, premio: [[37, 60]] },
@@ -234,13 +234,13 @@ const SELVA = [
     { v: 300, fina: [[30, 60, 15], [120, 60, 45], [215, 60, 15]], premio: [[150, 57]] },
     { g: 460, y: 160, besouro: [250] },
     { v: 205, cipo: [55, 150], premio: [[150, 92]] },
-    { g: 760, y: 160, bandeira: 70, besouro: [560], fina: [[200, 80, 60], [320, 60, 125], [430, 60, 185]], continueExtra: [460, 206], vida: [[350, 145]] },
+    { g: 760, y: 160, bandeira: 70, besouro: [560], fina: [[200, 80, 60], [320, 60, 125], [430, 60, 185]], vidaExtra: [460, 206], saude: [[350, 145]] },
     { v: 250, tronco: [44, 122, 200], premio: [[144, 40]] },
     { g: 460, y: 160, tucano: [[270, 54]] },
     { v: 205, cipo: [55, 150] },
     { g: 700, y: 152, macaco: [240], besouro: [470], premio: [[620, 12]] },
     { v: 360, cipo: [55, 180, 305], premio: [[280, 88]] },
-    { g: 560, y: 160, macacoCoco: [260], vida: [[120, 60]] },
+    { g: 560, y: 160, macacoCoco: [260], saude: [[120, 60]] },
     { v: 214, tronco: [44, 126] },
     { g: 460, y: 152, besouro: [250], premio: [[390, 12]] },
     { v: 74, premio: [[37, 60]] },
@@ -260,7 +260,7 @@ const SELVA = [
     { g: 420, sobe: 0, bandeira: 70, galho: [250] },
     { poco: 170, coluna: [112, 50] },   // escada: duas subidas seguidas
     { poco: 170, coluna: [112, 50] },
-    { g: 700, macacoCoco: [250], besouro: [480], vida: [[380, 80]] },
+    { g: 700, macacoCoco: [250], besouro: [480], saude: [[380, 80]] },
     { v: 300, fina: [[30, 60, 20], [125, 60, 50], [220, 60, 20]], chave: [155, 78] },
     { g: 420, sobe: 0, tucano: [[270, 56]] },
     { poco: 210, coluna: [112, 60] },
@@ -268,7 +268,7 @@ const SELVA = [
     { v: 360, cipo: [55, 180, 305], premio: [[280, 88]] },
     { g: 460, sobe: 0, macaco: [260] },
     { poco: 250, coluna: [112, 80] },
-    { g: 640, besouro: [250], tucano: [[500, 56]], vida: [[110, 60]] },
+    { g: 640, besouro: [250], tucano: [[500, 56]], saude: [[110, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, sobe: 0, saida: 320 }
   ] }
@@ -280,24 +280,24 @@ const FASES_CLUBE = [
   { nome: 'Campinho', tema: 'campinho', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
     { v: 60, premio: [[30, 60]] },
-    { g: 480, y: 160, cama: [180], fina: [[230, 110, 125]], premio: [[285, 137]], aviso: 'Cama elástica: pule ↑ em cima dela' },
+    { g: 480, y: 160, cama: [180], fina: [[230, 110, 125]], premio: [[285, 137]] },
     { v: 70 },
-    { g: 460, y: 160, esquilo: [250], aviso: 'Esquilo: rasteira ↓ ou pule em cima ↑' },
+    { g: 460, y: 160, esquilo: [250] },
     { v: 130, premio: [[42, 90]] },
     { g: 300, y: 160, cama: [230] },
-    { g: 460, sobe: 120, queroQuero: [[280, 54]], aviso: 'Quero-quero: pule em cima ↑ ou pulo duplo ↑ ↑' },
+    { g: 460, sobe: 120, queroQuero: [[280, 54]] },
     { v: 140 },
     { g: 460, sobe: 0, esquilo: [250], premio: [[390, 12]] },
     { v: 90, premio: [[45, 60]] },
-    { g: 420, y: 160, bandeira: 70, placar: [240], aviso: 'Placar baixo: rasteira ↓' },
+    { g: 420, y: 160, bandeira: 70, placar: [240] },
     { v: 220, fina: [[70, 80, 30]] },
-    { g: 500, y: 160, esquiloBola: [260], vida: [[110, 60]], aviso: 'Bola voando: rasteira ↓' },
+    { g: 500, y: 160, esquiloBola: [260], saude: [[110, 60]] },
     { v: 76 },
     { g: 600, y: 150, cama: [130], fina: [[180, 100, 120], [320, 100, 150]], premio: [[370, 162]], esquilo: [400] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, y: 160, queroQuero: [[270, 54]] },
     { v: 240, fina: [[40, 60, 20], [140, 60, 30]], premio: [[170, 42]] },
-    { g: 640, y: 160, esquilo: [250], queroQuero: [[500, 56]], vida: [[380, 60]] },
+    { g: 640, y: 160, esquilo: [250], queroQuero: [[500, 56]], saude: [[380, 60]] },
     { v: 70 },
     { g: 460, y: 152, esquiloBola: [260], premio: [[400, 12]] },
     { v: 130 },
@@ -305,7 +305,7 @@ const FASES_CLUBE = [
   ] },
   { nome: 'Piscina', tema: 'piscina', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
-    { v: 160, boia: [60], aviso: 'A boia vai e volta: espere a hora de pular' },
+    { v: 160, boia: [60] },
     { g: 460, y: 160, esquilo: [250] },
     { v: 250, boia: [48, 156], premio: [[126, 50]] },
     { g: 460, y: 160, queroQuero: [[270, 54]] },
@@ -316,20 +316,20 @@ const FASES_CLUBE = [
     { v: 130, premio: [[42, 90]] },
     { g: 500, y: 160, esquilo: [260] },
     { v: 250, boia: [48, 156], premio: [[126, 50]] },
-    { g: 600, y: 160, cama: [130], fina: [[180, 120, 125]], vida: [[240, 145]], queroQuero: [[430, 54]] },
+    { g: 600, y: 160, cama: [130], fina: [[180, 120, 125], [335, 70, 185]], vidaExtra: [370, 206], saude: [[240, 145]], queroQuero: [[430, 54]] },
     { v: 160, boia: [60] },
     { g: 500, y: 152, esquiloBola: [260], premio: [[400, 12]] },
     { v: 76, premio: [[38, 60]] },
     { g: 640, y: 160, esquilo: [240], queroQuero: [[500, 56]] },
     { v: 350, boia: [48, 154, 260], premio: [[230, 52]] },
-    { g: 460, y: 160, esquiloBola: [260], vida: [[120, 60]] },
+    { g: 460, y: 160, esquiloBola: [260], saude: [[120, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, y: 160, saida: 320 }
   ] },
   { nome: 'Arquibancada', tema: 'arquibancada', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
     { g: 220, sobe: 40, premio: [[110, 12]] },
-    { g: 460, sobe: 40, tatu: [260], aviso: 'Tatu: pule ↑ e caia com ↓ em cima' },
+    { g: 460, sobe: 40, tatu: [260] },
     { v: 70 },
     { g: 460, sobe: 40, queroQuero: [[270, 54]] },
     { v: 130, premio: [[42, 90]] },
@@ -340,13 +340,13 @@ const FASES_CLUBE = [
     { v: 76 },
     { g: 420, y: 160, bandeira: 70, placar: [240] },
     { v: 70 },
-    { g: 780, y: 160, cama: [150], fina: [[200, 80, 125], [330, 70, 185], [450, 80, 240]], continueExtra: [490, 260], tatu: [580], vida: [[365, 205]] },
+    { g: 780, y: 160, cama: [150], fina: [[200, 80, 125], [330, 70, 185], [450, 80, 240]], vidaExtra: [490, 260], tatu: [580], saude: [[365, 205]] },
     { v: 76, premio: [[38, 60]] },
     { g: 460, y: 160, esquilo: [260] },
     { g: 220, sobe: 50 },
     { g: 460, sobe: 50, queroQuero: [[270, 54]] },
     { v: 240, fina: [[40, 60, 20], [140, 60, 30]], premio: [[170, 42]] },
-    { g: 680, sobe: 0, esquilo: [240], tatu: [470], vida: [[360, 60]] },
+    { g: 680, sobe: 0, esquilo: [240], tatu: [470], saude: [[360, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 500, sobe: -50, esquiloBola: [260] },
     { v: 70 },
@@ -356,7 +356,7 @@ const FASES_CLUBE = [
   ] },
   { nome: 'Estádio à noite', tema: 'estadio', trechos: [
     { g: 420, y: 160 },
-    { poco: 160, coluna: [112, 45], aviso: 'Pule ↑ na parede e arraste para o outro lado' },
+    { poco: 160, coluna: [112, 45] },
     { g: 460, esquilo: [260] },
     { v: 70 },
     { g: 260, sobe: 0 },
@@ -368,7 +368,7 @@ const FASES_CLUBE = [
     { g: 420, sobe: 0, bandeira: 70, placar: [240] },
     { poco: 190, coluna: [112, 55] },
     { poco: 190, coluna: [112, 55] },
-    { g: 720, esquiloBola: [250], tatu: [490], vida: [[380, 80]] },
+    { g: 720, esquiloBola: [250], tatu: [490], saude: [[380, 80]] },
     { v: 300, fina: [[30, 60, 20], [125, 60, 50], [220, 60, 20]], chave: [155, 78] },
     { g: 420, sobe: 0, cama: [320] },
     { g: 460, sobe: 130, queroQuero: [[280, 54]] },
@@ -377,7 +377,7 @@ const FASES_CLUBE = [
     { v: 300, fina: [[30, 60, 25], [125, 60, 50], [220, 60, 25]], premio: [[155, 62]] },
     { g: 460, sobe: 0, esquilo: [260] },
     { poco: 260, coluna: [112, 85] },
-    { g: 660, esquiloBola: [250], queroQuero: [[510, 56]], vida: [[110, 60]] },
+    { g: 660, esquiloBola: [250], queroQuero: [[510, 56]], saude: [[110, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, sobe: 0, saida: 320 }
   ] }
@@ -388,31 +388,31 @@ const FASES_CLUBE = [
 const FASES_CYBER = [
   { nome: 'Cidade de neon', tema: 'neon', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
-    { v: 190, luz: [[60, 70, 10, 0]], aviso: 'A plataforma de luz apaga: espere acender' },
+    { v: 190, luz: [[60, 70, 10, 0]] },
     { g: 460, y: 160, robo: [250] },
     { v: 70, premio: [[35, 60]] },
     { g: 460, y: 160, drone: [[270, 54]] },
     { v: 260, luz: [[45, 65, 15, 0], [150, 65, 25, .1]], premio: [[125, 52]] },
-    { g: 550, y: 160, roboRaio: [310], aviso: 'Raio voando: rasteira ↓' },
+    { g: 550, y: 160, roboRaio: [310] },
     { v: 130, premio: [[42, 90]] },
     { g: 500, y: 145, robo: [250] },
     { v: 190, luz: [[60, 70, 10, .5]] },
     { g: 420, y: 160, bandeira: 70, painel: [240], premio: [[340, 12]] },
     { v: 76 },
-    { g: 680, y: 160, robo: [240], drone: [[500, 56]], vida: [[370, 60]] },
+    { g: 680, y: 160, robo: [240], drone: [[500, 56]], saude: [[370, 60]] },
     { v: 350, luz: [[45, 60, 15, 0], [145, 60, 30, .1], [245, 60, 15, .2]], premio: [[175, 62]] },
     { g: 500, y: 160, blindado: [260], premio: [[410, 12]] },
     { v: 70 },
     { g: 560, y: 152, roboRaio: [260] },
     { v: 260, luz: [[45, 65, 15, .3], [150, 65, 25, .4]], premio: [[125, 52]] },
-    { g: 680, y: 160, drone: [[270, 54]], robo: [490], vida: [[120, 60]] },
+    { g: 680, y: 160, drone: [[270, 54]], robo: [490], saude: [[120, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, y: 160, saida: 320, premio: [[150, 12]] }
   ] },
   { nome: 'Fábrica', tema: 'fabrica', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
     { v: 60 },
-    { g: 480, y: 160, esteira: [[60, 340, 1]], premio: [[300, 12]], aviso: 'A esteira empurra você' },
+    { g: 480, y: 160, esteira: [[60, 340, 1]], premio: [[300, 12]] },
     { v: 130, premio: [[42, 90]] },
     { g: 500, y: 160, robo: [260] },
     { v: 70 },
@@ -422,7 +422,7 @@ const FASES_CYBER = [
     { v: 76 },
     { g: 420, y: 160, bandeira: 70, painel: [240] },
     { v: 130, premio: [[42, 90]] },
-    { g: 720, y: 160, esteira: [[330, 300, 1]], roboRaio: [260], drone: [[540, 56]], vida: [[400, 60]] },
+    { g: 720, y: 160, esteira: [[330, 300, 1]], roboRaio: [260], drone: [[540, 56]], saude: [[400, 60]] },
     { v: 260, luz: [[45, 65, 15, 0], [150, 65, 25, .1]], premio: [[125, 52]] },
     { g: 500, y: 160, robo: [260] },
     { v: 70, premio: [[35, 60]] },
@@ -430,22 +430,22 @@ const FASES_CYBER = [
     { v: 130 },
     { g: 500, y: 146, drone: [[270, 54]], premio: [[410, 12]] },
     { v: 76 },
-    { g: 780, y: 160, esteira: [[60, 160, 1]], roboRaio: [330], robo: [570], vida: [[410, 60]] },
+    { g: 780, y: 160, esteira: [[60, 160, 1]], fina: [[200, 70, 60], [310, 70, 120]], luz: [[420, 90, 180, .1]], vidaExtra: [465, 202], roboRaio: [330], robo: [570], saude: [[410, 60]] },
     { v: 136, premio: [[42, 88]] },
     { g: 460, y: 160, saida: 320 }
   ] },
   { nome: 'Dentro do computador', tema: 'computador', trechos: [   // dois andares: por cima há mais chips; por baixo, mais robôs
     { g: 460, y: 160 },
     { v: 70 },
-    { g: 900, y: 160, fina: [[150, 70, 48], [250, 260, 96], [560, 220, 96]], premio: [[340, 108], [660, 108]], robo: [330, 640], aviso: 'Dois andares: suba ↑ ou siga por baixo' },
+    { g: 900, y: 160, fina: [[150, 70, 48], [250, 260, 96], [560, 220, 96]], premio: [[340, 108], [660, 108]], robo: [330, 640] },
     { v: 190, luz: [[60, 70, 10, 0]] },
     { g: 500, y: 160, blindado: [260] },
     { v: 130, premio: [[42, 90]] },
-    { g: 960, y: 160, fina: [[140, 70, 48], [240, 200, 96], [620, 230, 96]], luz: [[470, 120, 96, 0]], premio: [[340, 108], [720, 108]], robo: [340], roboRaio: [660], vida: [[530, 122]] },
+    { g: 960, y: 160, fina: [[140, 70, 48], [240, 200, 96], [620, 230, 96]], luz: [[470, 120, 96, 0]], premio: [[340, 108], [720, 108]], robo: [340], roboRaio: [660], saude: [[530, 122]] },
     { v: 76 },
     { g: 420, y: 160, bandeira: 70, painel: [240] },
     { v: 260, luz: [[45, 65, 15, 0], [150, 65, 25, .1]], premio: [[125, 52]] },
-    { g: 1000, y: 160, fina: [[140, 70, 48], [240, 150, 96], [560, 70, 144]], luz: [[430, 90, 96, .1], [680, 90, 190, .1]], premio: [[315, 108]], continueExtra: [725, 212], robo: [360, 760], blindado: [580] },
+    { g: 1000, y: 160, fina: [[140, 70, 48], [240, 150, 96], [560, 70, 144]], luz: [[430, 90, 96, .1], [680, 90, 190, .1]], premio: [[315, 108]], vidaExtra: [725, 212], robo: [360, 760], blindado: [580] },
     { v: 70 },
     { g: 500, y: 152, drone: [[270, 54]], premio: [[410, 12]] },
     { v: 190, luz: [[60, 70, 10, .5]] },
@@ -455,7 +455,7 @@ const FASES_CYBER = [
   ] },
   { nome: 'Torre', tema: 'torre', trechos: [
     { g: 420, y: 160 },
-    { poco: 170, coluna: [112, 45], aviso: 'Pule ↑ na parede e arraste para o outro lado' },
+    { poco: 170, coluna: [112, 45] },
     { g: 480, robo: [260] },
     { v: 190, luz: [[60, 70, 10, 0]] },
     { g: 480, sobe: 0, drone: [[270, 54]] },
@@ -467,7 +467,7 @@ const FASES_CYBER = [
     { poco: 200, coluna: [112, 55] },
     { g: 420, bandeira: 70, painel: [240] },
     { v: 260, luz: [[45, 65, 15, 0], [150, 65, 25, .1]], premio: [[125, 52]] },
-    { g: 740, sobe: 0, robo: [250], blindado: [510], vida: [[380, 70]] },
+    { g: 740, sobe: 0, robo: [250], blindado: [510], saude: [[380, 70]] },
     { v: 300, fina: [[30, 60, 20], [220, 60, 20]], luz: [[120, 70, 50, 0]], chave: [155, 78] },
     { g: 480, sobe: 0, drone: [[270, 54]] },
     { poco: 230, coluna: [112, 70] },
@@ -491,17 +491,17 @@ const FASES_ESCOLA = [
     { v: 60 },
     { g: 500, y: 160, lancheira: [260] },
     { v: 130, premio: [[42, 90]] },
-    { g: 860, y: 160, skate: [[90, 690]], carteira: [330, 640], placa: [490], premio: [[420, 80]], aviso: 'Suba no skate e pule ↑ as carteiras' },
+    { g: 860, y: 160, skate: [[90, 690]], carteira: [330, 640], placa: [490], premio: [[420, 80]] },
     { v: 70 },
     { g: 500, y: 150, aviao: [[270, 54]] },
     { v: 76 },
-    { g: 610, y: 160, lancheiraMaca: [270], premio: [[470, 12]], aviso: 'Maçã voando: rasteira ↓' },
+    { g: 610, y: 160, lancheiraMaca: [270], premio: [[470, 12]] },
     { v: 240, fina: [[40, 60, 20], [140, 60, 30]], premio: [[170, 42]] },
     { g: 720, y: 160, mochila: [260], lancheira: [510] },
     { v: 136, premio: [[42, 88]] },
     { g: 580, y: 160, bandeira: 70, carteira: [230], lancheira: [350] },
     { v: 70 },
-    { g: 740, y: 160, aviao: [[270, 54]], lancheiraMaca: [530], vida: [[400, 60]] },
+    { g: 740, y: 160, aviao: [[270, 54]], lancheiraMaca: [530], saude: [[400, 60]] },
     { v: 130, premio: [[42, 90]] },
     { g: 900, y: 152, skate: [[90, 1080]], placa: [340], carteira: [520, 720], premio: [[620, 80]] },
     { v: 90 },
@@ -514,7 +514,7 @@ const FASES_ESCOLA = [
     { g: 460, y: 160, saida: 320 }
   ] },
   { nome: 'Corredores de skate', tema: 'corredor', trechos: [   // quase tudo de skate; os inimigos ficam nas paradas
-    { g: 1040, y: 160, skate: [[260, 700]], placa: [500, 820], carteira: [660], premio: [[590, 80]], aviso: 'No skate: rasteira ↓ e pulo ↑ mais rápidos' },
+    { g: 1040, y: 160, skate: [[260, 700]], placa: [500, 820], carteira: [660], premio: [[590, 80]] },
     { v: 70 },
     { g: 520, y: 160, lancheira: [270] },
     { v: 130, premio: [[42, 90]] },
@@ -532,9 +532,9 @@ const FASES_ESCOLA = [
     { v: 130, premio: [[42, 90]] },
     { g: 1300, y: 160, skate: [[90, 1150]], carteira: [320, 480, 960], placa: [640, 800], premio: [[400, 80], [1080, 12]] },
     { v: 70 },
-    { g: 760, y: 150, aviao: [[270, 54]], lancheira: [540], vida: [[400, 60]] },
+    { g: 760, y: 150, aviao: [[270, 54]], lancheira: [540], saude: [[400, 60]] },
     { v: 136, premio: [[42, 88]] },
-    { g: 820, y: 160, mochila: [260], lancheiraMaca: [540] },
+    { g: 820, y: 160, fina: [[330, 70, 60], [440, 60, 120], [540, 60, 180]], vidaExtra: [570, 202], mochila: [260], lancheiraMaca: [540] },
     { v: 76 },
     { g: 760, y: 160, lancheira: [260], aviao: [[530, 56]] },
     { v: 130, premio: [[42, 90]] },
@@ -544,7 +544,7 @@ const FASES_ESCOLA = [
   ] },
   { nome: 'Biblioteca', tema: 'biblioteca', trechos: [   // subir e descer estantes
     { g: 460, y: 160 },
-    { g: 900, y: 160, estante: [[130, 60, 45], [190, 90, 90], [280, 60, 45], [640, 80, 50]], premio: [[235, 102], [680, 62]], lancheira: [500], aviso: 'Suba nas estantes ↑' },
+    { g: 900, y: 160, estante: [[130, 60, 45], [190, 90, 90], [280, 60, 45], [640, 80, 50]], premio: [[235, 102], [680, 62]], lancheira: [500] },
     { v: 70 },
     { g: 520, y: 160, aviao: [[270, 54]] },
     { v: 130 },
@@ -554,11 +554,11 @@ const FASES_ESCOLA = [
     { v: 240, fina: [[40, 60, 20], [140, 60, 30]], premio: [[170, 42]] },
     { g: 460, y: 160, bandeira: 70, placa: [260] },
     { v: 70 },
-    { g: 1120, y: 160, estante: [[140, 60, 50], [200, 60, 100], [260, 80, 150], [820, 90, 60]], fina: [[390, 70, 195], [510, 70, 235]], continueExtra: [545, 257], premio: [[300, 162]], lancheira: [440, 680], mochila: [580] },
+    { g: 1120, y: 160, estante: [[140, 60, 50], [200, 60, 100], [260, 80, 150], [820, 90, 60]], fina: [[390, 70, 195], [510, 70, 235]], vidaExtra: [545, 257], premio: [[300, 162]], lancheira: [440, 680], mochila: [580] },
     { v: 130, premio: [[42, 90]] },
     { g: 580, y: 150, lancheiraMaca: [270] },
     { v: 76 },
-    { g: 900, y: 160, estante: [[260, 60, 45], [320, 70, 90], [390, 60, 45]], premio: [[355, 102]], aviao: [[620, 56]], lancheira: [700], vida: [[355, 130]] },
+    { g: 900, y: 160, estante: [[260, 60, 45], [320, 70, 90], [390, 60, 45]], premio: [[355, 102]], aviao: [[620, 56]], lancheira: [700], saude: [[355, 130]] },
     { v: 136, premio: [[42, 88]] },
     { g: 520, y: 160, lancheira: [270] },
     { v: 70 },
@@ -566,7 +566,7 @@ const FASES_ESCOLA = [
   ] },
   { nome: 'Ginásio', tema: 'ginasio', trechos: [   // um pouco de cada estágio
     { g: 420, y: 160 },
-    { poco: 180, coluna: [112, 50], aviso: 'Pule ↑ na parede e arraste para o outro lado' },
+    { poco: 180, coluna: [112, 50] },
     { g: 520, lancheira: [270] },
     { v: 205, corda: [55, 150], premio: [[150, 92]] },
     { g: 520, sobe: 0, aviao: [[270, 54]] },
@@ -581,7 +581,7 @@ const FASES_ESCOLA = [
     { g: 480, sobe: 0, cama: [320], lancheira: [230] },
     { g: 580, sobe: 125, lancheiraMaca: [280] },
     { v: 300, fina: [[30, 60, 20], [125, 60, 50], [220, 60, 20]], chave: [155, 78] },
-    { g: 760, sobe: 0, lancheira: [260], aviao: [[530, 56]], vida: [[390, 70]] },
+    { g: 760, sobe: 0, lancheira: [260], aviao: [[530, 56]], saude: [[390, 70]] },
     { poco: 240, coluna: [112, 75] },
     { g: 300 },
     { poco: 240, coluna: [112, 75] },
@@ -598,7 +598,7 @@ const FASES_ESCOLA = [
 // Os inimigos e obstáculos dos outros estágios se comportam como os da Selva, com outro desenho.
 const APELIDOS = { esquilo: 'macaco', esquiloBola: 'macacoCoco', tatu: 'besouro', queroQuero: 'tucano', placar: 'galho', robo: 'macaco', roboRaio: 'macacoCoco', blindado: 'besouro', drone: 'tucano', painel: 'galho', lancheira: 'macaco', lancheiraMaca: 'macacoCoco', mochila: 'besouro', aviao: 'tucano', placa: 'galho', corda: 'cipo' };
 function montar(trechos) {
-  const L = { plat: [], galhos: [], paredes: [], finas: [], foes: [], vines: [], troncos: [], camas: [], esteiras: [], blocos: [], skates: [], premios: [], vidas: [], avisos: [], key: null, check: null, exit: null, extra: null };
+  const L = { plat: [], galhos: [], paredes: [], finas: [], foes: [], vines: [], troncos: [], camas: [], esteiras: [], blocos: [], skates: [], premios: [], saude: [], avisos: [], key: null, check: null, exit: null, extra: null };
   let x = 0, y = 160, pedra = false;
   for (const cru of trechos) {
     const t = { ...cru };
@@ -624,9 +624,9 @@ function montar(trechos) {
     // sobre o vão a penca faz um arco, que mostra o caminho do pulo
     for (const [a, h] of t.premio || []) for (let i = -2; i <= 2; i++) L.premios.push({ x: x + a + i * 15, y: y - h + (t.v ? i * i * 2.5 : 0) });
     if (t.coluna) for (let i = 0; i < 5; i++) L.premios.push({ x: x + t.coluna[0], y: y - t.coluna[1] - i * 22 });
-    for (const [a, h] of t.vida || []) L.vidas.push({ x: x + a, y: y - h });
+    for (const [a, h] of t.saude || []) L.saude.push({ x: x + a, y: y - h });
     if (t.chave) L.key = { x: x + t.chave[0], y: y - t.chave[1] };
-    if (t.continueExtra) L.extra = { x: x + t.continueExtra[0], y: y - t.continueExtra[1] };
+    if (t.vidaExtra) L.extra = { x: x + t.vidaExtra[0], y: y - t.vidaExtra[1] };
     if (t.bandeira) L.check = { x: x + t.bandeira, y };
     if (t.saida) L.exit = { x: x + t.saida, y };
     if (t.aviso) L.avisos.push({ x: x + (t.poco ? 90 : t.galho?.[0] ?? t.macaco?.[0] ?? t.macacoCoco?.[0] ?? t.besouro?.[0] ?? t.tucano?.[0]?.[0] ?? t.cipo?.[0] ?? t.cama?.[0] ?? t.tronco?.[0] ?? t.boia?.[0] ?? t.fina?.[0]?.[0] ?? t.luz?.[0]?.[0] ?? t.esteira?.[0]?.[0] ?? t.skate?.[0]?.[0] ?? t.estante?.[0]?.[0]), s: t.aviso });
@@ -648,7 +648,8 @@ let L = montar(E().fases[0].trechos);
 
 // ================= PROGRESSO =================
 // Fica salvo no aparelho. pos: até onde a partida atual chegou, contando 5 passos por estágio (4 fases e o chefão).
-const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], chefes: [0, 0, 0, 0], dicas: [], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
+// saude: corações com que ele chegou a cada chefão (0 = saúde cheia).
+const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, vidas: VIDAS, slots: HEARTS, saude: [0, 0, 0, 0], chefes: [0, 0, 0, 0], dicas: [], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
 let J = NOVO();
 let alcance = [];   // roupas que passaram a caber nos diamantes com esta fase
 let novo = null;   // personagem que acabou de ser liberado
@@ -670,12 +671,12 @@ const newFoes = () => L.foes.map(f => ({ ...f, x0: f.x, y0: f.y, face: -1, vai: 
 const newTroncos = () => L.troncos.map(t => ({ ...t, x0: t.x, y0: t.y, step: 0 }));
 function newRun() {
   return { t: 0, p: newPlayer(40, L.plat[0].y), hearts: J.slots, foes: newFoes(), troncos: newTroncos(), shots: [], premios: L.premios.map(() => false),
-    vidas: L.vidas.map(() => false), key: !L.key,   // fase sem chave: portal já aberto
-    check: false, semChave: -9, extra: J.extras[est], downs: 0, over: '', soltos: [], bonus: 0, coracoes: 0 };
+    saude: L.saude.map(() => false), key: !L.key,   // fase sem chave: portal já aberto
+    check: false, semChave: -9, extra: false, downs: 0, over: '', soltos: [], bonus: 0, coracoes: 0 };
 }
 function carregar(e, i) { est = e; fase = i; L = montar(E().fases[i].trechos); prepararCenario(); }
 function startLevel(i = fase, e = est) { noChefe = false; if (i !== fase || e !== est || !PLATS.length) carregar(e, i); S = newRun(); state = 'play'; stateT = now; parts = []; dots = []; camX = camY = 0; playSong(E().musica); }
-function startBoss(e = est) { noChefe = true; est = e; state = 'play'; stateT = now; parts = []; dots = []; LUTA.start(CHEFES[E().chefe], J.slots, J.slots > HEARTS + est); }
+function startBoss(e = est) { noChefe = true; est = e; state = 'play'; stateT = now; parts = []; dots = []; LUTA.start(CHEFES[E().chefe], J.slots, J.slots > HEARTS + est, J.saude[est] || J.slots); }
 const jogar = n => n % 5 < 4 ? startLevel(n % 5, n / 5 | 0) : startBoss(n / 5 | 0);
 function irMenu() { state = 'menu'; stateT = now; parts = []; verEst = Math.min(est, 3); if (song !== JUNGLE) playSong(JUNGLE); }
 let verEst = 0;   // estágio mostrado no menu
@@ -867,7 +868,7 @@ function moverSoltos(dt, b) {
     }
     if (d.t > .25 && overlap(b, { x: d.x - 8, y: d.y - 8, w: 16, h: 16 })) {
       d.foi = true;
-      if (d.tipo === 'vida') { S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } else { S.bonus++; SFX.premio(); burst(d.x, d.y, ['#ffe45c', '#fff'], 6, 50); }
+      if (d.tipo === 'saude') { S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } else { S.bonus++; SFX.premio(); burst(d.x, d.y, ['#ffe45c', '#fff'], 6, 50); }
     }
   }
   S.soltos = S.soltos.filter(d => !d.foi);
@@ -875,7 +876,7 @@ function moverSoltos(dt, b) {
 function kill(f, i) {
   f.dead = true; SFX.hit();
   soltar(f, 'premio', 55);
-  if (S.hearts < J.slots && S.coracoes < CORACAO_MAX && Math.random() < CORACAO_CHANCE) { S.coracoes++; soltar(f, 'vida', 25); }
+  if (S.hearts < J.slots && S.coracoes < CORACAO_MAX && Math.random() < CORACAO_CHANCE) { S.coracoes++; soltar(f, 'saude', 25); }
   burst(f.x, f.y - 10, ['#fff', '#e8ecf2', '#cfd6e0'], 14, 70);
 }
 // Pular em cima: o Ton está caindo e os pés batem na metade de cima do inimigo.
@@ -938,12 +939,12 @@ function step(dt) {   // só as regras do jogo
   const p = S.p, b = box(p);
   L.premios.forEach((d, i) => { if (!S.premios[i] && overlap(b, { x: d.x - 7, y: d.y - 7, w: 14, h: 14 })) { S.premios[i] = true; SFX.premio(); burst(d.x, d.y, ['#ffe45c', '#fff'], 6, 50); } });
   moverSoltos(dt, b);
-  L.vidas.forEach((d, i) => { if (!S.vidas[i] && overlap(b, { x: d.x - 9, y: d.y - 8, w: 18, h: 16 })) { S.vidas[i] = true; S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } });
+  L.saude.forEach((d, i) => { if (!S.saude[i] && overlap(b, { x: d.x - 9, y: d.y - 8, w: 18, h: 16 })) { S.saude[i] = true; S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } });
   if (!S.key && overlap(b, { x: L.key.x - 11, y: L.key.y - 11, w: 22, h: 22 })) { S.key = true; SFX.key(); burst(L.key.x, L.key.y, ['#ffd84a', '#fff'], 16); }
   if (!S.check && p.x > L.check.x) { S.check = true; SFX.check(); burst(L.check.x + 6, L.check.y - 26, ['#7dff9a', '#fff'], 12); }
   if (L.extra && !S.extra && overlap(b, { x: L.extra.x - 11, y: L.extra.y - 10, w: 22, h: 20 })) {
     S.extra = true; SFX.key(); burst(L.extra.x, L.extra.y, ['#f08a2c', '#ffd84a', '#fff'], 18, 100);
-    if (!sim) { J.extras[est] = true; J.continues++; salvar(); }
+    if (!sim) { J.vidas = Math.min(VIDAS_MAX, J.vidas + 1); salvar(); }
   }
   if (p.y > Math.min(WATER - 4, p.base + 300)) { drown(); return; }
   if (!L.key) {   // fases 1 a 3: basta chegar ao fim da tela, com os pés no chão
@@ -960,18 +961,19 @@ const pegos = () => S.premios.filter(Boolean).length + S.bonus;   // os do camin
 const contados = () => Math.max(0, Math.min(pegos(), Math.floor((now - stateT - CONTA_INI) / CONTA_PASSO)));
 const contaFim = () => CONTA_INI + pegos() * CONTA_PASSO + .3;
 // ================= DICAS =================
-// Cada dica aparece uma vez por campanha, quando o movimento faz falta: o jogo para, e ela fecha no X ou sozinha.
-const DICA_T = 6, DICA = { x: 60, y: 40, w: 280, h: 74 };
+// Só no primeiro estágio, porque a mecânica é a mesma nos outros. Cada dica aparece uma vez por campanha, quando o movimento faz falta:
+// o jogo para, e ela fecha com qualquer toque ou movimento, ou sozinha. DICA_MIN evita que o gesto já em curso a feche sem querer.
+const DICA_T = 6, DICA_MIN = .6, DICA = { x: 60, y: 40, w: 280, h: 74 };
 let dicaTexto = '', comDicas = false;   // comDicas: os testes automáticos ligam as dicas quando querem
 function dica(s, chave = s) {
-  if (sim || (manual && !comDicas) || state !== 'play' || J.dicas.includes(chave)) return;
+  if (sim || (manual && !comDicas) || state !== 'play' || est > 0 || J.dicas.includes(chave)) return;
   J.dicas.push(chave); salvar(); dicaTexto = s; state = 'dica'; stateT = now; SFX.clique();
 }
-function fecharDica() { state = 'play'; stateT = -9; }
+function fecharDica() { if (now - stateT < DICA_MIN) return false; state = 'play'; stateT = -9; return true; }
 function ensina() {
   const p = S.p;
   if (S.over) return;
-  if (p.vine) return dica(`Pule ↑ quando ${est === 3 ? 'a corda' : 'o cipó'} for para a frente`, 'balanco');
+  if (p.vine) return dica('Pule ↑ quando o cipó for para a frente', 'balanco');
   if (!p.dir && p.ground && p.x < 60 && now - stateT > 2.3) return dica('Arraste → para correr');
   const a = L.avisos.find(a => !J.dicas.includes(a.s) && a.x - p.x < (p.ground ? 200 : 120) && a.x - p.x > -30);
   if (a) dica(a.s);
@@ -1003,7 +1005,7 @@ function update(dt) {
   if (noChefe) {
     LUTA.update(dt);
     if (LUTA.state === 'lose') perdeu();
-    else if (LUTA.state === 'win') { state = 'venceu'; stateT = now; J.slots = Math.max(J.slots, LUTA.slots); J.chefes[est] = Math.max(J.chefes[est], notaLuta()); J.pos = Math.max(J.pos, est * 5 + 5); salvar(); }
+    else if (LUTA.state === 'win') { state = 'venceu'; stateT = now; J.slots = Math.max(J.slots, LUTA.slots); J.saude[est] = 0; J.chefes[est] = Math.max(J.chefes[est], notaLuta()); J.pos = Math.max(J.pos, est * 5 + 5); salvar(); }
     return;
   }
   step(dt); ensina();
@@ -1014,6 +1016,7 @@ function update(dt) {
     S.bonus += S.soltos.filter(d => d.tipo === 'premio').length; S.soltos = [];   // o que ainda estava voando também conta
     const d = Math.floor(pegos() / POR_DIAMANTE);
     const tinha = J.diamantes; J.diamantes += d; alcance = SKINS.filter(k => livre(quemUsa(k.id)) && !J.roupas.includes(k.id) && PRECO[k.id] > tinha && PRECO[k.id] <= J.diamantes);
+    if (fase === 3) J.saude[est] = S.hearts;   // o chefão começa com a saúde que sobrou
     J.melhor[est * 4 + fase] = Math.max(J.melhor[est * 4 + fase], Math.min(10, d)); J.pos = Math.max(J.pos, est * 5 + fase + 1); salvar();
   }
   else if (S.over === 'lose') perdeu();
@@ -1048,7 +1051,13 @@ const SOMBRAS = new Map(), sombra = im => {   // silhueta do personagem bloquead
   return SOMBRAS.get(im);
 };
 const CARTAS = i => ({ x: 42 + i * 108, y: 62, w: 100, h: 88 });   // personagens da tela inicial
-function perdeu() { state = J.continues > 0 ? 'cont' : 'gameover'; stateT = now; song = null; SFX.sad(); }
+// Acabou a saúde: gasta uma vida e repete a mesma fase ou luta. Sem vidas, volta à fase 1 deste estágio; os vencidos continuam liberados.
+function perdeu() {
+  J.vidas--; J.saude[est] = 0;
+  state = J.vidas > 0 ? 'cont' : 'gameover'; stateT = now; song = null; SFX.sad();
+  if (state === 'gameover') { J.vidas = VIDAS; if ((J.pos / 5 | 0) === est) J.pos = est * 5; }
+  salvar();
+}
 
 // ================= BOTÕES DAS TELAS =================
 const NOS = i => ({ x: 10 + i * 77, y: 40, w: 72, h: 70 }), ROUPAS = i => lista().length > 5 ? { x: 7 + i % 4 * 98, y: 38 + (i >> 2) * 56, w: 92, h: 53 } : { x: 10 + i * 77 + (5 - lista().length) * 38, y: 40, w: 72, h: 104 }, ABAS = i => ({ x: 10 + i * 88, y: 6, w: 84, h: 28 });
@@ -1061,7 +1070,6 @@ function botoes() {
   if (state === 'final') return FINAL.festa() && FINAL.t > FINAL.FESTA_T + 1.5 ? [{ ...b(82, 'Ver de novo', FINAL.start, VERDE, 112), y: 194, h: 28 }, { ...b(206, 'Menu', irMenu, AZUL, 112), y: 194, h: 28 }] : [];
   if (['title', 'nome', 'carregar', 'apagar'].includes(state)) return botoesCampanha();
   if (state === 'quem') return [b(130, 'Jogar', () => { SFX.clique(); irMenu(); verEst = Math.min(3, J.pos / 5 | 0); }, VERDE), { ...b(8, '‹ Início', () => { SFX.clique(); inicio(); }, AZUL, 84), y: 160, h: 26 }, ...PERSONAGENS.map((_, i) => ({ ...CARTAS(i), f: () => escolher(i) }))];
-  if (state === 'dica') return [{ x: DICA.x + DICA.w - 15, y: DICA.y - 13, w: 28, h: 28, s: 'X', cor: '#c9453f', f: () => { SFX.clique(); fecharDica(); } }];
   if (state === 'pausa') return [b(52, 'Continuar', () => { state = 'play'; stateT = -9; }, VERDE), b(208, 'Menu', irMenu, AZUL)];
   if (state === 'menu') return [
     ...[0, 1, 2, 3, 4].map(i => ({ ...NOS(i), f: () => { const n = verEst * 5 + i; if (n <= J.pos && ESTAGIOS[verEst].fases) { SFX.clique(); jogar(n); } else SFX.bonk(); } })),
@@ -1084,17 +1092,14 @@ function botoes() {
 // Toque fora da corrida: começar, continuar ou apertar um botão. Sem posição (teclado), vale o primeiro botão.
 function advance(x, y) {
   if (state === 'play') return false;
+  if (state === 'dica') { fecharDica(); return true; }
   const k = now - stateT;
   if (state === 'final' && FINAL.pular()) return true;   // o toque adianta até a festa
-  if (state === 'cont' && k > 1.2) {   // gasta um continue e repete a mesma fase ou a mesma luta
-    J.continues--;
-    salvar(); if (noChefe) startBoss(); else startLevel(fase);
+  if (state === 'cont' && k > 1.2) {   // a vida extra já pega nesta fase não volta na nova tentativa
+    if (noChefe) startBoss(); else { const pegou = S.extra; startLevel(fase); S.extra = pegou; }
     return true;
   }
-  if (state === 'gameover' && k > 1.2) {   // volta à fase 1 deste estágio; os estágios vencidos continuam liberados
-    if ((J.pos / 5 | 0) === est) J.pos = est * 5;
-    J.continues = CONTINUES; J.extras = [false, false, false, false]; salvar(); startLevel(0); return true;
-  }
+  if (state === 'gameover' && k > 1.2) { startLevel(0); return true; }
   if (state === 'win' && k > FESTA + .3 && k < contaFim()) { stateT = now - contaFim() - .01; return true; }   // o toque adianta o contador
   const bs = botoes(), b = x === undefined ? (state === 'menu' ? bs[Math.max(0, Math.min(4, J.pos - verEst * 5))] : bs[0]) : bs.find(b => dentro(b, x, y));
   if (b) b.f();
@@ -1117,6 +1122,7 @@ addEventListener('pointermove', e => {
   const d = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'u' : 'd') : (dx > 0 ? 'r' : 'l');
   if (d === touch.last) return;
   touch.last = d;
+  if (state === 'dica' && !fecharDica()) { touch.last = ''; return; }   // o movimento fecha a dica e já vale na corrida
   if (state === 'play') act(dx, dy);
 });
 addEventListener('pointerup', e => {
@@ -1227,7 +1233,8 @@ let CS = { atual: null, lista: [] };
 const campanha = () => CS.lista.find(c => c.id === CS.atual);
 const rotulo = () => campanha().nome.startsWith('Campanha') ? campanha().nome : `Campanha: ${campanha().nome}`;
 function arrumar(j) {   // completa um progresso salvo por uma versão anterior
-  j = Object.assign(NOVO(), j);
+  const vidas = j.vidas ?? Math.max(VIDAS, j.continues || 0);   // antes elas se chamavam continues
+  j = Object.assign(NOVO(), j, { vidas }); delete j.continues; delete j.extras;
   for (const p of PERSONAGENS) if (p.skins[0] && !j.roupas.includes(p.skins[0])) j.roupas.push(p.skins[0]);
   j.longe = Math.max(j.longe || 0, j.pos);   // quem já tinha chegado lá recebe o personagem
   const q = quemUsa(j.skin); if (q < 0) j.skin = 'base'; else if (!livre(q, j)) { j.usa = { ...j.usa, [q]: j.skin }; j.skin = 'base'; }
@@ -1976,8 +1983,9 @@ function drawTon() {
   else g.drawImage(im, -dw / 2, by - dh, dw, dh);
   g.restore();
 }
+const vidasNaTela = () => state === 'gameover' ? 0 : J.vidas;   // no game over, J já guarda as vidas do recomeço
 const nomeEstagio = (e = est) => `Estágio ${e + 1} de ${ESTAGIOS.length}`;
-// Cabeça do personagem: recorte da pose de frente, reduzido uma vez só e guardado. É o símbolo do continue.
+// Cabeça do personagem: recorte da pose de frente, reduzido uma vez só e guardado. É o símbolo da vida.
 const CABECAS = new Map();
 function cabeca(im) {
   if (!im.width) return null;
@@ -2021,8 +2029,8 @@ function drawFase() {
   for (const o of L.galhos) if (seen(o.x, 60)) g.drawImage(ARTE[est].placar, at(o.x) - 5, o.y + o.h - 108, 50, 110);
   L.premios.forEach((d, i) => { if (!S.premios[i] && seen(d.x)) premio(at(d.x), d.y, now + d.x * .01); });
   const brilho = (d, c) => { const x = at(d.x), y = d.y + Math.sin(now * 3) * 2; g.globalAlpha = .35; blob(g, x, y, 15, 15, c); g.globalAlpha = 1; return [x, y]; };
-  for (const d of S.soltos) if (seen(d.x)) d.tipo === 'vida' ? heart(at(d.x) - 7, d.y - 6, true) : premio(at(d.x), d.y, 0);
-  L.vidas.forEach((d, i) => { if (!S.vidas[i] && seen(d.x)) { const [x, y] = brilho(d, '#fff'); heart(x - 7, y - 6, true); } });
+  for (const d of S.soltos) if (seen(d.x)) d.tipo === 'saude' ? heart(at(d.x) - 7, d.y - 6, true) : premio(at(d.x), d.y, 0);
+  L.saude.forEach((d, i) => { if (!S.saude[i] && seen(d.x)) { const [x, y] = brilho(d, '#fff'); heart(x - 7, y - 6, true); } });
   if (L.extra && !S.extra && seen(L.extra.x)) { const [x, y] = brilho(L.extra, '#ffb566'); icon(x, y); }
   if (!S.key && seen(L.key.x)) { const [x, y] = brilho(L.key, '#fff2a8'); keyIcon(x - 9, y - 4, true); }
   S.foes.forEach(drawFoe);
@@ -2043,7 +2051,7 @@ function aviso(roupas, titulo, linha) {   // faixa embaixo dos botões, com os r
 function drawPlacar() {
   for (let i = 0; i < J.slots; i++) heart(8 + i * 18, 8, i < S.hearts);
   const x = 14 + J.slots * 18;   // o que vem depois dos corações
-  icon(x + 8, 14); contorno('×' + J.continues, x + 20, 7, 12, '#fff');
+  icon(x + 8, 14); contorno('×' + vidasNaTela(), x + 20, 7, 12, '#fff');
   premio(x + 57, 14, 0); contorno(`${pegos()} / ${L.premios.length}`, x + 68, 7, 12, '#fff');
   if (L.key) keyIcon(x + 117, 10, S.key);   // a chave só existe na última fase do estágio
   const a = x + (L.key ? 141 : 119), b = W - 64 - a, k = Math.min(1, S.p.x / (L.exit.x + (L.key ? 8 : FIM)));   // quanto falta da fase
@@ -2075,8 +2083,8 @@ function drawMenu() {
   const M = ESTAGIOS[verEst], pronto = !!M.fases, p0 = J.pos - verEst * 5;
   fundoMenu(`${nomeEstagio(verEst)}: ${M.nome.replace('Mundo c', 'C')}`);
   const passo = J.slots > 5 ? 13 : 16;
-  if (pronto) { icon(293, 17); text('×' + J.continues, 304, 10, 13, '#fff'); }
-  for (let i = 0; i < J.slots && pronto; i++) heart(279 - J.slots * passo + i * passo, 11, true);
+  if (pronto) { icon(289, 17); text('×' + J.vidas, 300, 10, 13, '#fff'); }
+  for (let i = 0; i < J.slots && pronto; i++) heart(276 - J.slots * passo + i * passo, 11, true);
   for (let i = 0; i < 5; i++) {
     const r = NOS(i), aberta = pronto && i <= p0, atual = pronto && i === Math.min(4, p0);
     moldura(r, atual && Math.floor(now * 3) % 2 ? '#fff' : atual ? '#ffd84a' : aberta ? '#5cbf4a' : '#56705c', aberta ? '#2c6b45' : '#24382c');
@@ -2156,8 +2164,8 @@ function draw() {
     else if (pronto && state === 'win' && alcance.length) aviso(alcance, alcance.length > 1 ? 'Você já pode comprar roupas novas!' : 'Você já pode comprar uma roupa nova!', alcance.map(k => `${k.name} (${PERSONAGENS[quemUsa(k.id)].nome})`).join(', '));
   }
   if (state === 'pausa') panel('Pausa', '#ffd84a', ['Pelo menu, a fase recomeça do início'], '', 99);
-  if (state === 'cont') panel(noChefe ? `Quase! ${E().artigo || 'O'} ${E().chefe} ganhou essa` : 'Acabaram as vidas!', '#ff9f8a', [`Você ainda tem ${J.continues} ${J.continues === 1 ? 'continue' : 'continues'}`, noChefe ? 'A luta recomeça' : `A fase ${fase + 1} recomeça`], 'Toque para usar 1 continue', 1.2);
-  if (state === 'gameover') panel('Game over', '#ff9f8a', ['Acabaram os continues: volta para a fase 1', 'Estágios vencidos continuam liberados'], 'Toque para recomeçar o estágio', 1.2);
+  if (state === 'cont') panel(noChefe ? `Quase! ${E().artigo || 'O'} ${E().chefe} ganhou essa` : 'Acabou a saúde!', '#ff9f8a', [`Você ainda tem ${J.vidas} ${J.vidas === 1 ? 'vida' : 'vidas'}`, noChefe ? 'A luta recomeça' : `A fase ${fase + 1} recomeça`], 'Toque para tentar de novo', 1.2);
+  if (state === 'gameover') panel('Game over', '#ff9f8a', ['Acabaram as vidas: volta para a fase 1', 'Estágios vencidos continuam liberados'], 'Toque para recomeçar o estágio', 1.2);
   if (state === 'win' && now - stateT > FESTA) {
     panel('Fase completa!', '#ffd84a', [], '', 99);
     const c = contados(), d = Math.floor(c / POR_DIAMANTE), pulo = c && c < pegos() && c % POR_DIAMANTE === 0 ? 2 : 0;
@@ -2200,11 +2208,11 @@ function newPlayer() {
     power: false, fast: false, inv: 0, hearts: slots, lastGround: 0, lastJump: -9, quer: -9 };
 }
 function newBoss() { return { x: 340, y: G, st: 'chegada', t: 0, face: -1, hp: 3, i: 0, atk: '', missed: false, leap: null }; }
-// vidas: espaços de coração; jaVenceu: já ganhou o coração amarelo antes, então não ganha outro.
-function start(chefe, vidas = 3, jaVenceu = false) {
+// vidas: espaços de coração; saude: corações cheios no começo; jaVenceu: já ganhou o coração amarelo antes, então não ganha outro.
+function start(chefe, vidas = 3, jaVenceu = false, saude = vidas) {
   C = chefe;
   slots = vidas; premiado = jaVenceu; perdidos = 0;
-  p = newPlayer(); boss = newBoss(); shots = []; gels = []; waves = []; parts = []; dots = []; queue = []; drops = []; gain = null;
+  p = newPlayer(); p.hearts = saude; boss = newBoss(); shots = []; gels = []; waves = []; parts = []; dots = []; queue = []; drops = []; gain = null;
   fightT = 0; state = 'play'; stateT = tNow; song = null; SFX.portal();
 }
 p = newPlayer(); boss = newBoss();
@@ -2472,7 +2480,7 @@ function update(dt) {
 // Dicas da luta: cada uma só na primeira vez em que faz falta.
 function ensina() {
   if (boss.st === 'intro') dica(`Desvie até ${C.ela ? 'a' : 'o'} ${C.nome} cansar!`, 'desvie');
-  else if (boss.st === 'wind' && C.dicas[boss.atk]) dica(C.dicas[boss.atk]);
+  else if (boss.st === 'wind' && C.dicas?.[boss.atk]) dica(C.dicas[boss.atk]);
   else if (boss.st === 'tired') p.power ? dica('Agora ↓ em cima da cabeça!', 'cabeca') : dica(`${C.ela ? 'Ela' : 'Ele'} cansou: pule na parede e arraste para o outro lado`, 'cansou');
 }
 
@@ -2585,6 +2593,7 @@ function draw() {
 
   {
     for (let i = 0; i < slots; i++) gain && i === slots - 1 ? gainedHeart(24 + i * 20, 9) : heart(24 + i * 20, 9, i < p.hearts);
+    icon(33, 33); contorno('×' + vidasNaTela(), 45, 26, 12, '#fff');
     for (let i = 0; i < 3; i++) { rect(212 + i * 38, 8, 36, 12, '#12301f'); rect(213 + i * 38, 9, 34, 10, i < boss.hp ? '#ff9f1c' : '#56705c'); if (i < boss.hp) rect(213 + i * 38, 9, 34, 3, '#ffd23f'); }
     for (const [i, k] of [[-2, -1], [-1, -2], [0, -2], [-2, 0], [0, 0]]) text(E().chefeNome, 206 + i, 8 + k, 11, '#12301f', 'right');   // contorno para fundos claros
     text(E().chefeNome, 206, 8, 11, '#fff', 'right');
@@ -2784,7 +2793,6 @@ return {
   cabeca: { meia: 34, topo: 46, base: 12 },
   tiro: (k, x, y, a) => k === 'coco' ? drawBola(x, y, a) : drawBola(x, y, a, k === 'quica' ? 8 : 9),
   bolaX: 30, bolaY: 9,
-  dicas: { coco: 'Bola alta: deslize ↓', tronco: 'Bola rasteira: pule ↑', quica: 'Bola quicando: pule alto ↑ ↑', mergulho: 'Ele vai mergulhar: pule ↑ ↑ por cima', duplo: 'Bola alta e depois rasteira: ↓ e ↑' },
   pedacos: ['#fff', '#cfd6e0', '#2b2f3f']
 };
 })();
@@ -2844,7 +2852,6 @@ return {
   ataques: [['cava', 'cava', 'duplo', 'quica', 'coco', 'cava'], ['cava', 'duplo', 'tronco', 'cava', 'coco'], ['tronco', 'cava', 'coco', 'cava']],
   cabeca: { meia: 25, topo: 66, base: 26 },
   tiro: (k, x, y, a) => k === 'coco' || k === 'duplo' ? porca(x, y, a) : engrenagem(x, y, a, k === 'quica' ? 8 : 9, k === 'quica' ? C.a : C.m),
-  dicas: { coco: 'Porca voando: deslize ↓', tronco: 'Engrenagem no chão: pule ↑', quica: 'Engrenagem quicando: pule alto ↑ ↑', cava: 'Ele cava até você: corra quando a terra parar!', duplo: 'Porca e depois engrenagem: ↓ e ↑' },
  monte: ['#5a4a5e', '#786478', '#ff9fd0'],
   pedacos: ['#d8e0f8', '#ffb01c', '#786478']
 };
@@ -2925,7 +2932,6 @@ return {
   cabeca: { meia: 26, topo: 74, base: 26 },
   tiro: (k, x, y, a) => k === 'gelatina' ? refri(x, y) : k === 'coco' || k === 'duplo' ? salgadinho(x, y) : k === 'quica' ? bala(x, y, a) : lata(x, y, a),
   bolaY: 88, gel: ['#fff4d0', '#ff9a2c', '#7a3408'], chao: 'rgba(0,0,0,0)',
-  dicas: { coco: 'Salgadinho voando: deslize ↓', tronco: 'Latinha rolando: pule ↑', quica: 'Bala quicando: pule alto ↑ ↑', gelatina: 'Refrigerante: saia das marcas no chão!', salto: 'Ela vai saltar: corra e pule a onda ↑', duplo: 'Salgadinho e depois latinha: ↓ e ↑' },
   pedacos: ['#ff5ab0', '#ffd84a', '#ff5a5f']
 };
 })();
@@ -3004,8 +3010,8 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 // Acesso para os testes automáticos.
-window.__jogo = { dicas(on) { comDicas = on; }, get dica() { return state === 'dica' ? dicaTexto : ''; }, notaFase, notaChefe, notaLuta,
-  RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
+window.__jogo = { fecharDica() { stateT = -9; fecharDica(); }, dicas(on) { comDicas = on; }, get dica() { return state === 'dica' ? dicaTexto : ''; }, notaFase, notaChefe, notaLuta,
+  RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get vidas() { return J.vidas; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
   sim(on) { sim = on; manual = true; }, step, update(n = 1) { manual = true; for (let i = 0; i < n; i++) update(DT); }
 };
 }
