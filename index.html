@@ -412,7 +412,7 @@ const FASES_CYBER = [
   { nome: 'Fábrica', tema: 'fabrica', trechos: [
     { g: 460, y: 160, premio: [[300, 12]] },
     { v: 60 },
-    { g: 480, y: 160, esteira: [[60, 340, 1]], premio: [[300, 12]], aviso: 'A esteira empurra o Ton' },
+    { g: 480, y: 160, esteira: [[60, 340, 1]], premio: [[300, 12]], aviso: 'A esteira empurra você' },
     { v: 130, premio: [[42, 90]] },
     { g: 500, y: 160, robo: [260] },
     { v: 70 },
@@ -648,7 +648,7 @@ let L = montar(E().fases[0].trechos);
 
 // ================= PROGRESSO =================
 // Fica salvo no aparelho. pos: até onde a partida atual chegou, contando 5 passos por estágio (4 fases e o chefão).
-const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], chefes: [0, 0, 0, 0], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
+const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], chefes: [0, 0, 0, 0], dicas: [], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
 let J = NOVO();
 let alcance = [];   // roupas que passaram a caber nos diamantes com esta fase
 let novo = null;   // personagem que acabou de ser liberado
@@ -671,7 +671,7 @@ const newTroncos = () => L.troncos.map(t => ({ ...t, x0: t.x, y0: t.y, step: 0 }
 function newRun() {
   return { t: 0, p: newPlayer(40, L.plat[0].y), hearts: J.slots, foes: newFoes(), troncos: newTroncos(), shots: [], premios: L.premios.map(() => false),
     vidas: L.vidas.map(() => false), key: !L.key,   // fase sem chave: portal já aberto
-    check: false, checkT: -9, semChave: -9, extra: J.extras[est], extraT: -9, downs: 0, over: '', soltos: [], bonus: 0, coracoes: 0 };
+    check: false, semChave: -9, extra: J.extras[est], downs: 0, over: '', soltos: [], bonus: 0, coracoes: 0 };
 }
 function carregar(e, i) { est = e; fase = i; L = montar(E().fases[i].trechos); prepararCenario(); }
 function startLevel(i = fase, e = est) { noChefe = false; if (i !== fase || e !== est || !PLATS.length) carregar(e, i); S = newRun(); state = 'play'; stateT = now; parts = []; dots = []; camX = camY = 0; playSong(E().musica); }
@@ -940,9 +940,9 @@ function step(dt) {   // só as regras do jogo
   moverSoltos(dt, b);
   L.vidas.forEach((d, i) => { if (!S.vidas[i] && overlap(b, { x: d.x - 9, y: d.y - 8, w: 18, h: 16 })) { S.vidas[i] = true; S.hearts = Math.min(J.slots, S.hearts + 1); SFX.heart(); burst(d.x, d.y, ['#ff4d5e', '#ffb3bb', '#fff'], 14); } });
   if (!S.key && overlap(b, { x: L.key.x - 11, y: L.key.y - 11, w: 22, h: 22 })) { S.key = true; SFX.key(); burst(L.key.x, L.key.y, ['#ffd84a', '#fff'], 16); }
-  if (!S.check && p.x > L.check.x) { S.check = true; S.checkT = S.t; SFX.check(); burst(L.check.x + 6, L.check.y - 26, ['#7dff9a', '#fff'], 12); }
+  if (!S.check && p.x > L.check.x) { S.check = true; SFX.check(); burst(L.check.x + 6, L.check.y - 26, ['#7dff9a', '#fff'], 12); }
   if (L.extra && !S.extra && overlap(b, { x: L.extra.x - 11, y: L.extra.y - 10, w: 22, h: 20 })) {
-    S.extra = true; S.extraT = S.t; SFX.key(); burst(L.extra.x, L.extra.y, ['#f08a2c', '#ffd84a', '#fff'], 18, 100);
+    S.extra = true; SFX.key(); burst(L.extra.x, L.extra.y, ['#f08a2c', '#ffd84a', '#fff'], 18, 100);
     if (!sim) { J.extras[est] = true; J.continues++; salvar(); }
   }
   if (p.y > Math.min(WATER - 4, p.base + 300)) { drown(); return; }
@@ -959,10 +959,40 @@ const CONTA_INI = FESTA + .5, CONTA_PASSO = .05;
 const pegos = () => S.premios.filter(Boolean).length + S.bonus;   // os do caminho mais os dos inimigos
 const contados = () => Math.max(0, Math.min(pegos(), Math.floor((now - stateT - CONTA_INI) / CONTA_PASSO)));
 const contaFim = () => CONTA_INI + pegos() * CONTA_PASSO + .3;
+// ================= DICAS =================
+// Cada dica aparece uma vez por campanha, quando o movimento faz falta: o jogo para, e ela fecha no X ou sozinha.
+const DICA_T = 6, DICA = { x: 60, y: 40, w: 280, h: 74 };
+let dicaTexto = '', comDicas = false;   // comDicas: os testes automáticos ligam as dicas quando querem
+function dica(s, chave = s) {
+  if (sim || (manual && !comDicas) || state !== 'play' || J.dicas.includes(chave)) return;
+  J.dicas.push(chave); salvar(); dicaTexto = s; state = 'dica'; stateT = now; SFX.clique();
+}
+function fecharDica() { state = 'play'; stateT = -9; }
+function ensina() {
+  const p = S.p;
+  if (S.over) return;
+  if (p.vine) return dica(`Pule ↑ quando ${est === 3 ? 'a corda' : 'o cipó'} for para a frente`, 'balanco');
+  if (!p.dir && p.ground && p.x < 60 && now - stateT > 2.3) return dica('Arraste → para correr');
+  const a = L.avisos.find(a => !J.dicas.includes(a.s) && a.x - p.x < (p.ground ? 200 : 120) && a.x - p.x > -30);
+  if (a) dica(a.s);
+}
+function drawDica() {
+  const r = DICA, k = dicaTexto.indexOf(': '), titulo = k > 0 ? dicaTexto.slice(0, k) : '', corpo = k > 0 ? dicaTexto[k + 2].toUpperCase() + dicaTexto.slice(k + 3) : dicaTexto;
+  g.fillStyle = 'rgba(18,48,31,.35)'; g.fillRect(0, 0, W, H);
+  moldura(r, '#ffd84a', '#1d4a31');
+  g.font = 'bold 14px "Trebuchet MS", system-ui, sans-serif';
+  const largo = g.measureText(corpo).width, max = largo > r.w - 24 ? largo / 2 + 24 : r.w - 24;   // duas linhas de tamanho parecido
+  const linhas = ['']; for (const w of corpo.split(' ')) { const t = (linhas.at(-1) + ' ' + w).trim(); g.measureText(t).width > max ? linhas.push(w) : linhas[linhas.length - 1] = t; }
+  const alto = linhas.length * 18 + (titulo ? 21 : 0); let y = r.y + (r.h - alto) / 2 - 1;
+  if (titulo) { text(titulo, W / 2, y, 16, '#ffd84a', 'center'); y += 21; }
+  for (const t of linhas) { text(t, W / 2, y, 14, '#fff', 'center'); y += 18; }
+  rect(r.x + 4, r.y + r.h - 6, (r.w - 8) * Math.max(0, 1 - (now - stateT) / DICA_T), 2, '#ffd84a');   // tempo que falta para fechar
+}
 function update(dt) {
   const antes = state === 'win' ? contados() : 0;
   now += dt;
   if (state === 'win') { const c = contados(); if (c > antes) Math.floor(c / POR_DIAMANTE) > Math.floor(antes / POR_DIAMANTE) ? SFX.dia() : SFX.conta(); }
+  if (state === 'dica') { if (now - stateT > DICA_T) fecharDica(); return; }
   for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.conf ? 160 : 60) * dt; q.life -= dt; }
   parts = parts.filter(q => q.life > 0);
   dots = dots.filter(d => (d.life -= dt) > 0);
@@ -976,7 +1006,7 @@ function update(dt) {
     else if (LUTA.state === 'win') { state = 'venceu'; stateT = now; J.slots = Math.max(J.slots, LUTA.slots); J.chefes[est] = Math.max(J.chefes[est], notaLuta()); J.pos = Math.max(J.pos, est * 5 + 5); salvar(); }
     return;
   }
-  step(dt);
+  step(dt); ensina();
   const p = S.p;
   if (p.spin > 0 || p.fly || p.fast) dots.push({ x: p.x + PW / 2, y: p.y + p.h / 2, life: .5 });
   if (S.over === 'win') {
@@ -1031,6 +1061,7 @@ function botoes() {
   if (state === 'final') return FINAL.festa() && FINAL.t > FINAL.FESTA_T + 1.5 ? [{ ...b(82, 'Ver de novo', FINAL.start, VERDE, 112), y: 194, h: 28 }, { ...b(206, 'Menu', irMenu, AZUL, 112), y: 194, h: 28 }] : [];
   if (['title', 'nome', 'carregar', 'apagar'].includes(state)) return botoesCampanha();
   if (state === 'quem') return [b(130, 'Jogar', () => { SFX.clique(); irMenu(); verEst = Math.min(3, J.pos / 5 | 0); }, VERDE), { ...b(8, '‹ Início', () => { SFX.clique(); inicio(); }, AZUL, 84), y: 160, h: 26 }, ...PERSONAGENS.map((_, i) => ({ ...CARTAS(i), f: () => escolher(i) }))];
+  if (state === 'dica') return [{ x: DICA.x + DICA.w - 15, y: DICA.y - 13, w: 28, h: 28, s: 'X', cor: '#c9453f', f: () => { SFX.clique(); fecharDica(); } }];
   if (state === 'pausa') return [b(52, 'Continuar', () => { state = 'play'; stateT = -9; }, VERDE), b(208, 'Menu', irMenu, AZUL)];
   if (state === 'menu') return [
     ...[0, 1, 2, 3, 4].map(i => ({ ...NOS(i), f: () => { const n = verEst * 5 + i; if (n <= J.pos && ESTAGIOS[verEst].fases) { SFX.clique(); jogar(n); } else SFX.bonk(); } })),
@@ -1108,6 +1139,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Backspace' || /^[\p{L}\d ]$/u.test(e.key)) { e.preventDefault(); audio(); digitar(e.key === 'Backspace' ? 'apagar' : e.key); }
     return;
   }
+  if (e.key === 'Escape' && state === 'dica') { fecharDica(); return; }
   if (e.key === 'Escape' && (state === 'play' || state === 'pausa')) { state = state === 'play' ? 'pausa' : 'play'; stateT = -9; return; }
   if (e.key === 'm') { audio(); setMute(!muted); return; }
   const k = KEYS[e.key];
@@ -1944,15 +1976,6 @@ function drawTon() {
   else g.drawImage(im, -dw / 2, by - dh, dw, dh);
   g.restore();
 }
-function hint() {
-  const p = S.p;
-  if (S.t - S.extraT < 2) return ['Você achou 1 continue extra!', '#ffd84a'];
-  if (S.t - S.checkT < 1.6) return ['Ponto de controle!', '#7dff9a'];
-  if (p.vine) return [`Pule ↑ quando ${est === 3 ? 'a corda' : 'o cipó'} for para a frente`, '#ffd84a'];
-  if (!p.dir && p.ground && p.x < 60) return ['Arraste → para correr', '#ffd84a'];
-  const a = L.avisos.find(a => a.x - p.x < 270 && a.x - p.x > -30);
-  return a && [a.s, '#fff'];
-}
 const nomeEstagio = (e = est) => `Estágio ${e + 1} de ${ESTAGIOS.length}`;
 // Cabeça do personagem: recorte da pose de frente, reduzido uma vez só e guardado. É o símbolo do continue.
 const CABECAS = new Map();
@@ -2124,7 +2147,6 @@ function draw() {
   if (noChefe) { LUTA.draw(); abertura(`${E().artigo || 'O'} ${E().chefe}!`, `${nomeEstagio()}: ${E().nome}`); }
   else {
     drawFase(); drawPlacar(); abertura(`${E().nome}, fase ${fase + 1}`, E().fases[fase].nome);
-    if (state === 'play') { const h = hint(); if (h) banner(h[0], 42, 13, h[1]); }
   }
   speaker(MUTE_BTN.x + 3, MUTE_BTN.y);
   if (state === 'play') { rect(PAUSA_BTN.x + 2, PAUSA_BTN.y, 22, 20, 'rgba(18,48,31,.6)'); rect(PAUSA_BTN.x + 8, PAUSA_BTN.y + 5, 3, 10, '#fff'); rect(PAUSA_BTN.x + 15, PAUSA_BTN.y + 5, 3, 10, '#fff'); }
@@ -2146,6 +2168,7 @@ function draw() {
     if (now - stateT > contaFim()) text(`Você tem ${J.diamantes} diamantes`, W / 2, 126, 13, '#9ff3ff', 'center');
   }
   if (state === 'venceu') panel(E().venceu, '#ffd84a', [est === 3 ? 'Os 4 estágios completos. Parabéns!' : `Estágio completo: ${E().nome}`, `Tempo da luta: ${Math.round(LUTA.time)} segundos`], '', 99), tresEstrelas(W / 2 - 26, 126, notaLuta());
+  if (state === 'dica') drawDica();
   botoes().forEach(botao);
 }
 const CHAO_TITULO = layer(W * 2, 70, q => {
@@ -2169,7 +2192,7 @@ const BOSS_HALF = 18, BOSS_H = 50, GX = 85, GY = 170, GW = 170, GH = 176;   // t
 let C = null;   // chefão atual
 
 let state = 'title', tNow = 0, stateT = 0, fightT = 0, shake = 0;
-let p, boss, shots = [], gels = [], waves = [], parts = [], dots = [], queue = [], drops = [], hint = null;
+let p, boss, shots = [], gels = [], waves = [], parts = [], dots = [], queue = [], drops = [];
 let slots = 3, gain = null, premiado = false, perdidos = 0;   // corações perdidos nesta luta (dão as estrelas); espaços de vida e animação do coração conquistado
 
 function newPlayer() {
@@ -2182,7 +2205,7 @@ function start(chefe, vidas = 3, jaVenceu = false) {
   C = chefe;
   slots = vidas; premiado = jaVenceu; perdidos = 0;
   p = newPlayer(); boss = newBoss(); shots = []; gels = []; waves = []; parts = []; dots = []; queue = []; drops = []; gain = null;
-  hint = null; fightT = 0; state = 'play'; stateT = tNow; song = null; SFX.portal();
+  fightT = 0; state = 'play'; stateT = tNow; song = null; SFX.portal();
 }
 p = newPlayer(); boss = newBoss();
 
@@ -2390,12 +2413,12 @@ function hitBoss() {
   if (b.st === 'tired') {
     if (p.vy > 0 && Math.abs(cx - b.x) < C.cabeca.meia && feet > G - C.cabeca.topo && feet < G - C.cabeca.base) {
       if (p.fast && p.power) {
-        b.hp--; b.i = 0; b.missed = false; setBoss('hit'); shake = .35; SFX.hit(); hint = null;
+        b.hp--; b.i = 0; b.missed = false; setBoss('hit'); shake = .35; SFX.hit();
         burst(cx, feet, ['#ffd84a', '#fff', '#ff9f1c'], 22, 120);
         shots = []; gels = []; waves = []; queue = [];
         p.vy = -300; p.inv = Math.max(p.inv, .8);
         if (b.hp === 1) soltaCoracao();   // só no segundo golpe que o chefão leva
-      } else if (p.fast) { hint = { s: `Pule na parede antes de cair ${C.ela ? 'nela' : 'nele'}!`, t: tNow }; p.vy = -230; SFX.bonk(); }
+      } else if (p.fast) { dica(`Pule na parede antes de cair ${C.ela ? 'nela' : 'nele'}!`, 'antes'); p.vy = -230; SFX.bonk(); }
       else return;
       p.fast = false; p.power = false; p.launch = 0; p.jumps = 1;
       p.dir = 0;
@@ -2444,6 +2467,13 @@ function update(dt) {
   for (const w of waves) { w.x += w.vx * dt; if (near(w.x, G - 5, 7)) hurt(); }
   waves = waves.filter(w => w.x > WALL && w.x < W - WALL);
   if (state === 'play') hitBoss();
+  if (state === 'play') ensina();
+}
+// Dicas da luta: cada uma só na primeira vez em que faz falta.
+function ensina() {
+  if (boss.st === 'intro') dica(`Desvie até ${C.ela ? 'a' : 'o'} ${C.nome} cansar!`, 'desvie');
+  else if (boss.st === 'wind' && C.dicas[boss.atk]) dica(C.dicas[boss.atk]);
+  else if (boss.st === 'tired') p.power ? dica('Agora ↓ em cima da cabeça!', 'cabeca') : dica(`${C.ela ? 'Ela' : 'Ele'} cansou: pule na parede e arraste para o outro lado`, 'cansou');
 }
 
 function drawMonte(b) {   // terra levantada por onde o escavador passa
@@ -2528,16 +2558,6 @@ function wallArrows() {
     rect(x - 1 - k, y, 2, 3, c); rect(x - 1 + k, y, 2, 3, c);
   }
 }
-function drawHint() {
-  if (boss.st === 'dead') { if (!premiado) banner(gain ? 'Você ganhou mais uma vida!' : 'Pegue o coração amarelo!', 40, 13, '#ffd84a'); return; }
-  if (hint && tNow - hint.t < 2) { banner(hint.s, 40, 13, '#ffd84a'); return; }
-  const learn = boss.hp === 3 || boss.missed, ele = C.ela ? 'Ela' : 'Ele';
-  if (boss.st === 'tired') {
-    if (learn) banner(p.power ? 'Agora ↓ em cima da cabeça!' : `${ele} cansou! Pule na parede e arraste para o outro lado`, 40, 13, '#ffd84a');
-    else banner(`${ele} cansou!`, 40, 13, '#ffd84a');
-  } else if (boss.st === 'intro') banner(`Desvie até ${C.ela ? 'a' : 'o'} ${C.nome} cansar!`, 40, 13, '#fff');
-  else if (boss.st === 'wind' && C.dicas[boss.atk] && (boss.hp === 3 || C.dicaSempre?.includes(boss.atk))) banner(C.dicas[boss.atk], 40, 13, '#fff');
-}
 function draw() {
   g.save();
   if (shake > 0) g.translate(Math.round(rand(-2, 2)), Math.round(rand(-2, 2)));
@@ -2568,7 +2588,6 @@ function draw() {
     for (let i = 0; i < 3; i++) { rect(212 + i * 38, 8, 36, 12, '#12301f'); rect(213 + i * 38, 9, 34, 10, i < boss.hp ? '#ff9f1c' : '#56705c'); if (i < boss.hp) rect(213 + i * 38, 9, 34, 3, '#ffd23f'); }
     for (const [i, k] of [[-2, -1], [-1, -2], [0, -2], [-2, 0], [0, 0]]) text(E().chefeNome, 206 + i, 8 + k, 11, '#12301f', 'right');   // contorno para fundos claros
     text(E().chefeNome, 206, 8, 11, '#fff', 'right');
-    if (state === 'play') drawHint();
   }
 }
 return { start, act, doJump, update, draw,
@@ -2766,7 +2785,6 @@ return {
   tiro: (k, x, y, a) => k === 'coco' ? drawBola(x, y, a) : drawBola(x, y, a, k === 'quica' ? 8 : 9),
   bolaX: 30, bolaY: 9,
   dicas: { coco: 'Bola alta: deslize ↓', tronco: 'Bola rasteira: pule ↑', quica: 'Bola quicando: pule alto ↑ ↑', mergulho: 'Ele vai mergulhar: pule ↑ ↑ por cima', duplo: 'Bola alta e depois rasteira: ↓ e ↑' },
-  dicaSempre: ['duplo'],
   pedacos: ['#fff', '#cfd6e0', '#2b2f3f']
 };
 })();
@@ -2826,8 +2844,8 @@ return {
   ataques: [['cava', 'cava', 'duplo', 'quica', 'coco', 'cava'], ['cava', 'duplo', 'tronco', 'cava', 'coco'], ['tronco', 'cava', 'coco', 'cava']],
   cabeca: { meia: 25, topo: 66, base: 26 },
   tiro: (k, x, y, a) => k === 'coco' || k === 'duplo' ? porca(x, y, a) : engrenagem(x, y, a, k === 'quica' ? 8 : 9, k === 'quica' ? C.a : C.m),
-  dicas: { coco: 'Porca voando: deslize ↓', tronco: 'Engrenagem no chão: pule ↑', quica: 'Engrenagem quicando: pule alto ↑ ↑', cava: 'Ele cava até o Ton: corra quando a terra parar!', duplo: 'Porca e depois engrenagem: ↓ e ↑' },
-  dicaSempre: ['duplo'], monte: ['#5a4a5e', '#786478', '#ff9fd0'],
+  dicas: { coco: 'Porca voando: deslize ↓', tronco: 'Engrenagem no chão: pule ↑', quica: 'Engrenagem quicando: pule alto ↑ ↑', cava: 'Ele cava até você: corra quando a terra parar!', duplo: 'Porca e depois engrenagem: ↓ e ↑' },
+ monte: ['#5a4a5e', '#786478', '#ff9fd0'],
   pedacos: ['#d8e0f8', '#ffb01c', '#786478']
 };
 })();
@@ -2908,7 +2926,6 @@ return {
   tiro: (k, x, y, a) => k === 'gelatina' ? refri(x, y) : k === 'coco' || k === 'duplo' ? salgadinho(x, y) : k === 'quica' ? bala(x, y, a) : lata(x, y, a),
   bolaY: 88, gel: ['#fff4d0', '#ff9a2c', '#7a3408'], chao: 'rgba(0,0,0,0)',
   dicas: { coco: 'Salgadinho voando: deslize ↓', tronco: 'Latinha rolando: pule ↑', quica: 'Bala quicando: pule alto ↑ ↑', gelatina: 'Refrigerante: saia das marcas no chão!', salto: 'Ela vai saltar: corra e pule a onda ↑', duplo: 'Salgadinho e depois latinha: ↓ e ↑' },
-  dicaSempre: ['duplo'],
   pedacos: ['#ff5ab0', '#ffd84a', '#ff5a5f']
 };
 })();
@@ -2987,7 +3004,7 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 // Acesso para os testes automáticos.
-window.__jogo = { notaFase, notaChefe, notaLuta,
+window.__jogo = { dicas(on) { comDicas = on; }, get dica() { return state === 'dica' ? dicaTexto : ''; }, notaFase, notaChefe, notaLuta,
   RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
   sim(on) { sim = on; manual = true; }, step, update(n = 1) { manual = true; for (let i = 0; i < n; i++) update(DT); }
 };
