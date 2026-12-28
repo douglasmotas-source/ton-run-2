@@ -648,21 +648,14 @@ let L = montar(E().fases[0].trechos);
 
 // ================= PROGRESSO =================
 // Fica salvo no aparelho. pos: até onde a partida atual chegou, contando 5 passos por estágio (4 fases e o chefão).
-const CHAVE = 'tonrun2-progresso';
 const NOVO = () => ({ melhor: Array(16).fill(0), pos: 0, continues: CONTINUES, slots: HEARTS, extras: [false, false, false, false], diamantes: 0, roupas: ['base', 'lele'], skin: 'base', usa: {} });
 let J = NOVO();
-try { Object.assign(J, JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
-if (J.extra) J.extras[0] = true;   // formato salvo pela primeira versão, só com a Selva
-delete J.extra;
-while (J.melhor.length < 16) J.melhor.push(0);
-for (let e = 3; e > 0; e--) if (J.melhor.slice(e * 4, e * 4 + 4).some(d => d > 0)) {   // quem já jogou um estágio e o perdeu na regra antiga do game over recebe de volta
-  J.pos = Math.max(J.pos, e * 5); J.slots = Math.max(J.slots, HEARTS + e); break;
-}
 let novo = null;   // personagem que acabou de ser liberado
 function salvar() {   // longe: o ponto mais alto a que ele já chegou; nunca diminui, nem no game over
   const antes = J.longe || 0; J.longe = Math.max(antes, J.pos);
   const p = PERSONAGENS.find(p => p.skins.length && p.chega > antes && p.chega <= J.longe); if (p) novo = { nome: p.nome, t: stateT };
-  try { localStorage.setItem(CHAVE, JSON.stringify(J)); } catch (e) {} }
+  gravar();
+}
 const PRECO = { base: 0, ninja: 20, capitao: 40, praia: 60, ki: 80 };   // diamantes para liberar cada roupa
 
 // ================= ESTADO =================
@@ -1009,10 +1002,12 @@ function botoes() {
   if (state === 'win' && now - stateT > contaFim()) return [b(52, fase < 3 ? 'Próxima fase' : E().enfrentar, () => jogar(est * 5 + fase + 1), VERDE), b(208, 'Menu', irMenu, AZUL)];
   if (state === 'venceu' && now - stateT > 1.5) return ESTAGIOS[est + 1]?.fases ? [b(52, 'Próximo estágio', () => jogar(est * 5 + 5), VERDE), b(208, 'Menu', irMenu, AZUL)] : [b(52, 'Ver o final', FINAL.start, VERDE), b(208, 'Menu', irMenu, AZUL)];
   if (state === 'final') return FINAL.festa() && FINAL.t > FINAL.FESTA_T + 1.5 ? [{ ...b(82, 'Ver de novo', FINAL.start, VERDE, 112), y: 194, h: 28 }, { ...b(206, 'Menu', irMenu, AZUL, 112), y: 194, h: 28 }] : [];
-  if (state === 'title') return [b(130, 'Jogar', () => { SFX.clique(); irMenu(); }, VERDE), ...PERSONAGENS.map((_, i) => ({ ...CARTAS(i), f: () => escolher(i) }))];
+  if (['title', 'nome', 'carregar', 'apagar'].includes(state)) return botoesCampanha();
+  if (state === 'quem') return [b(130, 'Jogar', () => { SFX.clique(); irMenu(); verEst = Math.min(3, J.pos / 5 | 0); }, VERDE), { ...b(8, '‹ Início', () => { SFX.clique(); inicio(); }, AZUL, 84), y: 160, h: 26 }, ...PERSONAGENS.map((_, i) => ({ ...CARTAS(i), f: () => escolher(i) }))];
   if (state === 'pausa') return [b(52, 'Continuar', () => { state = 'play'; stateT = -9; }, VERDE), b(208, 'Menu', irMenu, AZUL)];
   if (state === 'menu') return [
     ...[0, 1, 2, 3, 4].map(i => ({ ...NOS(i), f: () => { const n = verEst * 5 + i; if (n <= J.pos && ESTAGIOS[verEst].fases) { SFX.clique(); jogar(n); } else SFX.bonk(); } })),
+    { ...b(8, '‹ Início', () => { SFX.clique(); inicio(); }, AZUL, 84), y: 196, h: 24 },
     b(140, 'Personagens', () => { state = 'roupas'; quem = quemUsa(J.skin); vista = PERSONAGENS[quem].skins.indexOf(J.skin); SFX.clique(); }, AZUL, 120),
     ...verEst > 0 ? [b(10, '‹ ' + ESTAGIOS[verEst - 1].nome, () => { verEst--; SFX.clique(); }, VERDE, 125)] : [],
     ...verEst < 3 ? [b(265, ESTAGIOS[verEst + 1].nome + ' ›', () => { verEst++; SFX.clique(); }, VERDE, 125)] : J.pos >= 20 ? [b(265, 'Ver o final', FINAL.start, '#c98a12', 125)] : []];
@@ -1081,6 +1076,11 @@ document.addEventListener('touchmove', e => e.preventDefault(), { passive: false
 for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 const KEYS = { ArrowUp: [0, -1], w: [0, -1], ' ': [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowRight: [1, 0], d: [1, 0], ArrowLeft: [-1, 0], a: [-1, 0] };
 addEventListener('keydown', e => {
+  if (state === 'nome' && !e.ctrlKey && !e.metaKey && !e.altKey) {   // teclado de verdade, no computador
+    if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) confirmarNome(); return; }
+    if (e.key === 'Backspace' || /^[\p{L}\d ]$/u.test(e.key)) { e.preventDefault(); audio(); digitar(e.key === 'Backspace' ? 'apagar' : e.key); }
+    return;
+  }
   if (e.key === 'Escape' && (state === 'play' || state === 'pausa')) { state = state === 'play' ? 'pausa' : 'play'; stateT = -9; return; }
   if (e.key === 'm') { audio(); setMute(!muted); return; }
   const k = KEYS[e.key];
@@ -1159,11 +1159,100 @@ const PERSONAGENS = [
 Object.assign(PRECO, { vivi: 0, lele: 0, bailarina: 20, fada: 40, princesa: 60, sapinho: 80, macaco: 90, astronauta: 100, pirata: 110, vninja: 20, vcapitao: 40, vpraia: 60, vki: 80, vleao: 90, vastronauta: 100, vpirata: 110 });
 const roupa = id => SKINS.find(k => k.id === id);
 const quemUsa = id => PERSONAGENS.findIndex(p => p.skins.includes(id));
-for (const p of PERSONAGENS) if (p.skins[0] && !J.roupas.includes(p.skins[0])) J.roupas.push(p.skins[0]);   // progresso antigo também recebe os personagens novos
-const livre = i => PERSONAGENS[i].skins.length > 0 && (J.longe || 0) >= PERSONAGENS[i].chega;
+const livre = (i, j = J) => PERSONAGENS[i].skins.length > 0 && (j.longe || 0) >= PERSONAGENS[i].chega;
 const ondeLibera = p => p.chega % 5 ? 'fase ' + (p.chega % 5 + 1) : 'estágio ' + (p.chega / 5 + 1);
-J.longe = Math.max(J.longe || 0, J.pos);   // quem já tinha chegado lá recebe o personagem
-if (!livre(quemUsa(J.skin))) { J.usa = { ...J.usa, [quemUsa(J.skin)]: J.skin }; J.skin = 'base'; }   // as roupas dela ficam guardadas até liberar
+// Campanhas: cada uma tem nome e progresso próprios (estágios, diamantes, roupas, personagens). Tudo fica no aparelho.
+const GUARDA = 'tonrun2-campanhas', VAGAS = 6, NOME_MAX = 12;
+let CS = { atual: null, lista: [] };
+const campanha = () => CS.lista.find(c => c.id === CS.atual);
+const rotulo = () => campanha().nome.startsWith('Campanha') ? campanha().nome : `Campanha: ${campanha().nome}`;
+function arrumar(j) {   // completa um progresso salvo por uma versão anterior
+  j = Object.assign(NOVO(), j);
+  for (const p of PERSONAGENS) if (p.skins[0] && !j.roupas.includes(p.skins[0])) j.roupas.push(p.skins[0]);
+  j.longe = Math.max(j.longe || 0, j.pos);   // quem já tinha chegado lá recebe o personagem
+  const q = quemUsa(j.skin); if (q < 0) j.skin = 'base'; else if (!livre(q, j)) { j.usa = { ...j.usa, [q]: j.skin }; j.skin = 'base'; }
+  return j;
+}
+function gravar() {
+  try {
+    const c = campanha(); if (c) c.J = J;
+    localStorage.setItem(GUARDA, JSON.stringify(CS));
+  } catch (e) {}
+}
+function abrirCampanha(id) { CS.atual = id; const c = campanha(); J = arrumar(c.J); gravar(); }
+function criarCampanha(nome) { const id = CS.lista.reduce((m, c) => Math.max(m, c.id), 0) + 1; CS.lista.push({ id, nome, J: NOVO() }); abrirCampanha(id); }
+function apagarCampanha(id) {
+  CS.lista = CS.lista.filter(c => c.id !== id);
+  if (CS.atual !== id) { gravar(); return; }
+  J = NOVO(); if (CS.lista.length) abrirCampanha(CS.lista[0].id); else { CS.atual = null; gravar(); }
+}
+try {   // ao abrir o jogo
+  const g = JSON.parse(localStorage.getItem(GUARDA));
+  if (g) CS = { atual: g.atual, lista: g.lista.filter(c => c && c.J && c.nome) }; else { localStorage.removeItem('tonrun2-progresso'); gravar(); }   // o progresso de antes das campanhas é apagado uma vez, por decisão de quem fez o jogo
+  if (CS.lista.length) abrirCampanha(campanha() ? CS.atual : CS.lista[0].id);
+} catch (e) {}
+
+// ----- telas -----
+let marcada = 0, nome = '', nomeDe = null;   // campanha marcada na lista; nome sendo escrito; campanha que muda de nome (null = nova)
+const nomeBonito = s => s.toLowerCase().replace(/(^| )(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+const nomePadrao = () => { let n = CS.lista.length + 1; while (CS.lista.some(c => c.nome === 'Campanha ' + n)) n++; return 'Campanha ' + n; };
+const inicio = () => { state = 'title'; stateT = now; if (song !== JUNGLE) playSong(JUNGLE); };
+const escolherPersonagem = () => { state = 'quem'; stateT = now; };
+const verLista = () => { state = 'carregar'; stateT = now; marcada = Math.max(0, CS.lista.findIndex(c => c.id === CS.atual)); };
+const pedirNome = c => { if (!c && CS.lista.length >= VAGAS) { SFX.bonk(); verLista(); return; } SFX.clique(); state = 'nome'; stateT = now; nomeDe = c; nome = c ? c.nome : ''; };
+function digitar(k) {
+  if (k === 'apagar') nome = nome.slice(0, -1); else if (nome.length >= NOME_MAX || (k === ' ' && (!nome || nome.endsWith(' ')))) { SFX.bonk(); return; } else nome = nomeBonito(nome + k);
+  SFX.clique();
+}
+function confirmarNome() {
+  const n = nome.trim(); SFX.key();
+  if (nomeDe) { if (n) nomeDe.nome = n; gravar(); verLista(); } else { criarCampanha(n || nomePadrao()); escolherPersonagem(); }
+}
+const VAGA = i => ({ x: 7 + i % 3 * 130, y: 34 + (i / 3 | 0) * 59, w: 126, h: 55 });
+const TECLAS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM', 'ÁÂÃÉÊÍÓÔÕÚ'].flatMap((l, j) => [...l].map((k, i) => ({ x: 6 + i * 39, y: 62 + j * 22, w: 37, h: 20, k })))
+  .concat([{ x: 279, y: 128, w: 57, h: 20, k: ' ' }, { x: 338, y: 128, w: 56, h: 20, k: 'apagar' }]);
+const VERMELHO = '#a8433a', CINZA = '#56705c';
+function botoesCampanha() {
+  const b = (x, y, w, h, s, f, cor) => ({ x, y, w, h, s, f: () => { SFX.clique(); f(); }, cor });
+  if (state === 'title') return CS.lista.length ? [b(110, 84, 180, 30, 'Continuar', escolherPersonagem, VERDE), b(110, 119, 180, 30, 'Carregar jogo', verLista, AZUL), b(110, 154, 180, 30, 'Novo jogo', () => pedirNome(null), AZUL)]
+    : [b(110, 110, 180, 34, 'Novo jogo', () => pedirNome(null), VERDE)];
+  if (state === 'nome') return [b(208, 178, 140, 32, nomeDe ? 'Salvar' : 'Começar', confirmarNome, VERDE), b(52, 178, 140, 32, 'Cancelar', () => nomeDe ? verLista() : inicio(), AZUL), ...TECLAS.map(t => ({ ...t, f: () => digitar(t.k) }))];
+  if (state === 'apagar') return [b(52, 156, 140, 34, 'Não apagar', verLista, AZUL), b(208, 156, 140, 34, 'Apagar', () => { apagarCampanha(CS.lista[marcada].id); CS.lista.length ? verLista() : inicio(); }, VERMELHO)];
+  const c = CS.lista[marcada];
+  return [b(6, 158, 96, 32, 'Jogar', () => { abrirCampanha(c.id); escolherPersonagem(); }, VERDE), b(106, 158, 112, 32, 'Mudar nome', () => pedirNome(c), AZUL), b(222, 158, 82, 32, 'Apagar', () => { state = 'apagar'; stateT = now; }, VERMELHO), b(308, 158, 86, 32, 'Voltar', inicio, AZUL),
+    ...Array.from({ length: VAGAS }, (_, i) => ({ ...VAGA(i), f: () => { if (i < CS.lista.length) { marcada = i; SFX.clique(); } else pedirNome(null); } }))];
+}
+function textoCabe(s, x, y, tam, larg, cor, al) { g.font = `bold ${tam}px "Trebuchet MS", system-ui, sans-serif`; const l = g.measureText(s).width; text(s, x, y, l > larg ? tam * larg / l : tam, cor, al); }
+function ondeEsta(j) { const e = Math.min(3, j.pos / 5 | 0), f = j.pos - e * 5; return j.pos >= 20 ? 'Jogo completo' : `Estágio ${e + 1}, ${f > 3 ? 'chefão' : 'fase ' + (f + 1)}`; }
+function drawCampanha() {
+  if (state === 'title') {
+    const F = fundo('rio');
+    g.drawImage(F.sky, 0, 0, W, H); scroll(F.far, .12); scroll(F.mid, .35); g.drawImage(CHAO_TITULO, 0, 190, W, 35); scroll(F.top, .7);
+    const im = pose('front'); if (im.width) g.drawImage(im, 55 - im.width * .75, 192 - im.height * 1.5, im.width * 1.5, im.height * 1.5);
+    g.drawImage(MACACO[Math.floor(now * 3) % 2], 312, 121, 72, 72); g.drawImage(TUCANO[Math.floor(now * 7) % 2], 306, 64 + Math.sin(now * 2) * 3, 60, 45);
+    text('TON RUN 2', W / 2, 18, 42, '#ffd84a', 'center');
+    if (campanha()) contorno(rotulo(), W / 2, 66, 12, '#fff', 'center');
+  } else if (state === 'nome') {
+    fundoMenu(nomeDe ? 'Mudar o nome' : 'Nome da campanha', true);
+    moldura({ x: 100, y: 32, w: 200, h: 26 }, '#ffd84a', '#24382c');
+    text(nome || (nomeDe ? '' : nomePadrao()), W / 2, 37, 16, nome ? '#fff' : '#6f8f78', 'center');
+    if (nome && Math.floor(now * 2) % 2) { g.font = 'bold 16px "Trebuchet MS", system-ui, sans-serif'; rect(Math.round(W / 2 + g.measureText(nome).width / 2) + 2, 37, 2, 16, '#ffd84a'); }
+    for (const t of TECLAS) { moldura(t, '#5cbf4a', '#2c6b45'); text(t.k === ' ' ? 'espaço' : t.k, t.x + t.w / 2, t.y + (t.k.length > 1 || t.k === ' ' ? 5 : 3), t.k.length > 1 || t.k === ' ' ? 10 : 13, '#fff', 'center'); }
+  } else {
+    fundoMenu(state === 'apagar' ? 'Apagar campanha' : 'Carregar jogo', true);
+    if (state === 'apagar') {
+      const c = CS.lista[marcada];
+      text(`Apagar a campanha ${c.nome}?`, W / 2, 70, 18, '#fff', 'center'); text(`${ondeEsta(c.J)}, ${c.J.diamantes} diamantes`, W / 2, 98, 13, '#eaf7dc', 'center'); text('Não dá para desfazer', W / 2, 120, 13, '#ff9f8a', 'center');
+    } else for (let i = 0; i < VAGAS; i++) {
+      const r = VAGA(i), c = CS.lista[i], sou = c && i === marcada;
+      moldura(r, sou ? '#ffd84a' : c ? '#5cbf4a' : CINZA, sou ? '#3b7d4c' : c ? '#2c6b45' : '#24382c');
+      if (!c) { text('Vazio', r.x + 63, r.y + 13, 12, '#8fae92', 'center'); text('Novo jogo', r.x + 63, r.y + 30, 10, '#8fae92', 'center'); continue; }
+      const im = (SPRS[c.J.skin] || SPRS.base).front; if (im.width) g.drawImage(im, r.x + 20 - im.width / 2, r.y + 51 - im.height, im.width, im.height);
+      textoCabe(c.nome, r.x + 40, r.y + 6, 13, 82, '#fff'); textoCabe(ondeEsta(c.J), r.x + 40, r.y + 23, 10, 82, '#b9f0a8'); diamond(r.x + 45, r.y + 43, 0); text(String(c.J.diamantes), r.x + 54, r.y + 37, 11, '#9ff3ff');
+    }
+  }
+  botoesCampanha().filter(b => b.s).forEach(botao);
+}
 
 const SPRS = {}, RUNS = {};
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
@@ -1895,12 +1984,12 @@ function botao(b) {
 }
 function cadeado(x, y) { rect(x + 3, y, 10, 8, '#8d93a6'); rect(x + 5, y + 2, 6, 6, '#24382c'); rect(x, y + 7, 16, 12, '#8d93a6'); rect(x + 7, y + 10, 2, 5, '#24382c'); }
 function moldura(r, cor, dentroCor) { rect(r.x, r.y, r.w, r.h, cor); rect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, dentroCor); }
-function fundoMenu(titulo) {
+function fundoMenu(titulo, semDiamantes) {
   const F = fundo('rio');
   g.drawImage(F.sky, 0, 0, W, H); scroll(F.far, .12); scroll(F.mid, .35);
   g.fillStyle = 'rgba(18,48,31,.72)'; g.fillRect(0, 0, W, H);
   text(titulo, 10, 10, 16, '#ffd84a');
-  diamond(336, 17, 0); text(String(J.diamantes), 347, 10, 13, '#9ff3ff');
+  if (!semDiamantes) diamond(336, 17, 0), text(String(J.diamantes), 347, 10, 13, '#9ff3ff');
 }
 function drawMenu() {
   const M = ESTAGIOS[verEst], pronto = !!M.fases, p0 = J.pos - verEst * 5;
@@ -1920,6 +2009,7 @@ function drawMenu() {
     diamond(r.x + 18, r.y + 58, 0); text(`${J.melhor[verEst * 4 + i]} / 10`, r.x + 29, r.y + 52, 11, aberta ? '#9ff3ff' : '#7d9682');
   }
   text(!pronto ? 'Este estágio chega em breve' : p0 < 0 ? 'Vença o chefão do estágio anterior para abrir' : p0 > 4 ? 'Estágio vencido! Você pode jogar de novo' : 'Toque na fase para jogar', W / 2, 122, 12, '#eaf7dc', 'center');
+  if (campanha()) text(rotulo(), W / 2, 202, 11, '#eaf7dc', 'center');
 }
 function drawRoupas() {
   fundoMenu('');
@@ -1953,7 +2043,8 @@ function drawRoupas() {
 function draw() {
   if (state === 'menu' || state === 'roupas') { state === 'menu' ? drawMenu() : drawRoupas(); botoes().filter(b => b.s).forEach(botao); speaker(MUTE_BTN.x + 3, MUTE_BTN.y); return; }
   if (state === 'final') { FINAL.draw(); speaker(MUTE_BTN.x + 3, MUTE_BTN.y); botoes().forEach(botao); return; }
-  if (state === 'title') {
+  if (['title', 'nome', 'carregar', 'apagar'].includes(state)) { drawCampanha(); speaker(MUTE_BTN.x + 3, MUTE_BTN.y); return; }
+  if (state === 'quem') {
     const F = fundo('rio');
     g.drawImage(F.sky, 0, 0, W, H); scroll(F.far, .12); scroll(F.mid, .35); g.drawImage(CHAO_TITULO, 0, 190, W, 35); scroll(F.top, .7);
     g.drawImage(TUCANO[Math.floor(now * 7) % 2], 322, 8 + Math.sin(now * 2) * 2, 40, 30);
@@ -2836,7 +2927,7 @@ document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? 
 
 // Acesso para os testes automáticos.
 window.__jogo = {
-  RUNS, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
+  RUNS, get CS() { return CS; }, get S() { return S; }, set S(v) { S = v; }, get state() { return state; }, get continues() { return J.continues; }, get L() { return L; }, get J() { return J; }, set J(v) { J = v; }, get fase() { return fase; }, get noChefe() { return noChefe; }, LUTA, FINAL, sprite: k => pose(k), CHEFES, ESTAGIOS, get est() { return est; }, montar, jogar, irMenu, botoes, NOVO, DT, act, startLevel, advance, draw,
   sim(on) { sim = on; manual = true; }, step, update(n = 1) { manual = true; for (let i = 0; i < n; i++) update(DT); }
 };
 }
